@@ -896,6 +896,8 @@ class NotebookDiagramTab:
 
     def _adapt_scroll_region_after_zoom(self, factor) -> None:
         scroll_region_old = [float(x) for x in self.canvas.cget("scrollregion").split()]
+        if not scroll_region_old:
+            return
         scroll_region_scaled = [x * factor for x in scroll_region_old]  # shift and scale the scroll region values.
         if factor > 1:
             # The elements in the diagram are now bigger visible within the visible area.
