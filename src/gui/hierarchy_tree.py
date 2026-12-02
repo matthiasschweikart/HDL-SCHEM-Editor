@@ -57,7 +57,9 @@ class HierarchyTree:
                 filename = filename_entry
             else:
                 filename = architecture_filename_entry
-            instance_refs = self.window.design.get_list_of_canvas_instance_references()
+            instance_refs = []
+            for open_window in type(self.window).open_window_dict:
+                instance_refs.extend(open_window.design.get_list_of_canvas_instance_references())
             for instance_ref in instance_refs:
                 if instance_ref.symbol_definition["filename"] == filename:
                     instance_ref.open_source_code(self.root, self.window, filename, architecture_name)
