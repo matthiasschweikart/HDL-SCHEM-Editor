@@ -302,14 +302,14 @@ class CustomText(CodeEditor):
 
     def _undo_or_redo_and_store(self):
         self.after_idle(self.store_change_in_text_dictionary_and_add_syntax_highlight_tags, True)
-        self.after_idle(self.add_tab_markup, all_lines=True)
+        self.after_idle(self.add_tab_markup, True)
         # The Tkinter text widget handles Ctrl-z or Ctrl-y by itself.
 
     def _edit_redo_and_store(self):
         with contextlib.suppress(tk.TclError):  # Exception at redo with empty stack
             self.edit_redo()  # The Tkinter text widget cannot handle Ctrl-Z by itself.
         self.after_idle(self.store_change_in_text_dictionary_and_add_syntax_highlight_tags, True)
-        self.after_idle(self.add_tab_markup, all_lines=True)
+        self.after_idle(self.add_tab_markup, True)
         return "break"  # Don't send Ctrl-Z to the text widget, as it will be ignored there anyway.
 
     def _edit_redo(self):
