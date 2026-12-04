@@ -195,6 +195,7 @@ class Block:
                 nr_of_characters_in_line = 0
         if max_line_length != 0:  # text is not empty
             nr_of_lines += 1
+        max_line_length = max(max_line_length, 10)
         self.text_ref.config(width=max_line_length)
         self.text_ref.config(height=nr_of_lines)
 
