@@ -19,7 +19,7 @@ from datetime import datetime
 from threading import Thread
 from tkinter import messagebox
 
-from codegen import hdl_create_file_list, hdl_generate_flipflop_stat, hdl_generate_functions
+from codegen import hdl_create_file_list, hdl_generate_flipflop_stat, hdl_generate_functions, hdl_generate_toggle_stat
 from gui import notebook_log_tab, notebook_top
 
 
@@ -34,6 +34,7 @@ class CompileHDL:
         design,  #: design_data.DesignData,
         compile_through_hierarchy,
         flipflop_stat,
+        toggle_stat,
     ):
         self.window = window
         self.compile_through_hierarchy = compile_through_hierarchy
@@ -42,25 +43,30 @@ class CompileHDL:
         self.run_compile = True
         self.start_time = None
         if (
-            self.__change_directory_to_working_directory_is_not_possible()
-            or self.__hdl_is_not_up_to_date()
-            or self.__design_changes_are_not_saved()
+            self._change_directory_to_working_directory_is_not_possible()
+            or self._hdl_is_not_up_to_date()
+            or self._design_changes_are_not_saved()
         ):
             return
         notebook.show_tab("Messages")
-        self.__put_header_in_message_tab()
+        self._put_header_in_message_tab()
         if self.compile_through_hierarchy or flipflop_stat:
             hdl_file_list_creator = hdl_create_file_list.HdlCreateFileList(self, window, self.log_tab)
             if flipflop_stat:
                 hdl_file_list_name, hdl_file_list = hdl_file_list_creator.get_hdl_file_list()
                 hdl_generate_flipflop_stat.GenerateFlipflopStat(hdl_file_list_name, hdl_file_list)
+            if toggle_stat:
+                hdl_file_list_name, hdl_file_list = hdl_file_list_creator.get_hdl_file_list()
+                hdl_generate_toggle_stat.GenerateToggleStat(
+                    hdl_file_list_name, hdl_file_list, self.design.get_generate_path_value()
+                )
         if self.run_compile:  # Can be set to False by HdlCreateFileList.
-            commands = self.__get_commands_as_list()
+            commands = self._get_commands_as_list()
             # Run the commands in a asynchronous task, so that the GUI remains responsive:
-            runjob = Thread(target=self.__run_commands, args=[commands, flipflop_stat])
+            runjob = Thread(target=self._run_commands, args=[commands, flipflop_stat])
             runjob.start()
 
-    def __hdl_is_not_up_to_date(self):
+    def _hdl_is_not_up_to_date(self):
         if self.design.get_language() != "VHDL":
             hdlfilename = self.design.get_generate_path_value() + "/" + self.design.get_module_name() + ".v"
             hdlfilename_architecture = None
@@ -82,7 +88,7 @@ class CompileHDL:
             self.design.get_path_name(), hdlfilename, hdlfilename_architecture, show_message=True
         )
 
-    def __design_changes_are_not_saved(self):
+    def _design_changes_are_not_saved(self):
         if self.window.title().endswith("*"):
             messagebox.showerror(
                 "Error in HDL-SCHEM-Editor",
@@ -91,7 +97,7 @@ class CompileHDL:
             return True
         return False
 
-    def __get_commands_as_list(self):
+    def _get_commands_as_list(self):
         if self.compile_through_hierarchy:
             compile_command = self.design.get_compile_hierarchy_cmd()
             message_for_error = (
@@ -106,7 +112,7 @@ class CompileHDL:
             messagebox.showerror("Error in HDL-SCHEM-Editor", message_for_error)
         return compile_command.split(";")
 
-    def __change_directory_to_working_directory_is_not_possible(self):
+    def _change_directory_to_working_directory_is_not_possible(self):
         working_directory = self.window.design.get_working_directory()
         module_name = self.window.design.get_module_name()
         if working_directory == "" or working_directory.isspace():
@@ -138,7 +144,7 @@ class CompileHDL:
             )
             return True
 
-    def __put_header_in_message_tab(self):
+    def _put_header_in_message_tab(self):
         self.log_tab.insert_line_in_log(
             "\n+++++++++++++++++++++++++++++++++ "
             + datetime.today().ctime()
@@ -150,10 +156,10 @@ class CompileHDL:
             "Working Directory: " + self.window.design.get_working_directory() + "\n", state_after_insert="disabled"
         )
 
-    def __run_commands(self, commands, flipflop_stat):
+    def _run_commands(self, commands, flipflop_stat):
         self.window.config(cursor="watch")
         for command in commands:
-            success = self.__execute(command, flipflop_stat)
+            success = self._execute(command, flipflop_stat)
             if not success:
                 break
         end_time = datetime.now()
@@ -163,9 +169,9 @@ class CompileHDL:
         )
         self.window.config(cursor="arrow")
 
-    def __execute(self, command, flipflop_stat):
+    def _execute(self, command, flipflop_stat):
         command_array = shlex.split(command)  # Does not split quoted sub-strings with blanks.
-        self.__replace_variables(command_array)
+        self._replace_variables(command_array)
         if not command_array:
             return False
         for command_part in command_array:
@@ -206,14 +212,14 @@ class CompileHDL:
         if flipflop_stat and flipflop_stat_list:
             # When several commands are concatenated in "compile through hierarchy command",
             # then flipflop_stat_list is filled only by 1 command.
-            self.__write_simulator_messages_into_file(flipflop_stat_list)
-            flipflop_dict = self.__create_flipflop_dict_from_simulator_messages(flipflop_stat_list)
-            sum_of_flipflops = self.__calculate_sum_of_flipflops(flipflop_dict)
-            table_for_log = self.__create_table_for_log_tab(flipflop_dict, sum_of_flipflops)
-            self.__put_table_into_messages_tab(table_for_log)
+            self._write_simulator_messages_into_file(flipflop_stat_list)
+            flipflop_dict = self._create_flipflop_dict_from_simulator_messages(flipflop_stat_list)
+            sum_of_flipflops = self._calculate_sum_of_flipflops(flipflop_dict)
+            table_for_log = self._create_table_for_log_tab(flipflop_dict, sum_of_flipflops)
+            self._put_table_into_messages_tab(table_for_log)
         return True
 
-    def __replace_variables(self, command_array):
+    def _replace_variables(self, command_array):
         module_name = self.design.get_module_name()
         generate_path_value = self.design.get_generate_path_value()
         file_name1 = generate_path_value + "/" + module_name + "_e.vhd"
@@ -242,14 +248,14 @@ class CompileHDL:
                 r"\$hdl-file-list", "hdl_file_list_" + module_name + ".txt", command_array[index]
             )
 
-    def __write_simulator_messages_into_file(self, flipflop_stat_list):
+    def _write_simulator_messages_into_file(self, flipflop_stat_list):
         # The file is written into the current working directory, which is the directory set in the Control-tab or
         # the directory where HSE was started.
         with open("flipflop_statistic_simulator_messages.txt", "w", encoding="utf-8") as fileobject:
             for flipflop_stat_list_line in flipflop_stat_list:
                 fileobject.write(flipflop_stat_list_line)
 
-    def __create_flipflop_dict_from_simulator_messages(self, flipflop_stat_list):
+    def _create_flipflop_dict_from_simulator_messages(self, flipflop_stat_list):
         flipflop_dict = {}
         for flipflop_stat_list_line in flipflop_stat_list:
             # The instance name has the HDL-simulator naming style. When GHDL is used,
@@ -295,11 +301,11 @@ class CompileHDL:
                     flipflop_dict[instance_name][signal_name]["factor"] = factor
                 else:
                     flipflop_dict[instance_name][signal_name]["factor"] *= factor
-        self.__fix_flipflop_numbers_by_generates(flipflop_dict)
-        self.__fix_flipflop_numbers_by_factors(flipflop_dict)
+        self._fix_flipflop_numbers_by_generates(flipflop_dict)
+        self._fix_flipflop_numbers_by_factors(flipflop_dict)
         return flipflop_dict
 
-    def __fix_flipflop_numbers_by_generates(self, flipflop_dict):
+    def _fix_flipflop_numbers_by_generates(self, flipflop_dict):
         for _, signal_name_dict in flipflop_dict.items():
             for _, signal_prop_dict in signal_name_dict.items():
                 if "generate_condition" in signal_prop_dict and (
@@ -308,7 +314,7 @@ class CompileHDL:
                 ):  # Verilog simulator
                     signal_prop_dict["flipflops"] = "0"
 
-    def __fix_flipflop_numbers_by_factors(self, flipflop_dict):
+    def _fix_flipflop_numbers_by_factors(self, flipflop_dict):
         for _, signal_name_dict in flipflop_dict.items():
             for _, signal_prop_dict in signal_name_dict.items():
                 if "factor" in signal_prop_dict:
@@ -316,7 +322,7 @@ class CompileHDL:
                         int(signal_prop_dict["flipflops"]) * int(signal_prop_dict["factor"])
                     )
 
-    def __calculate_sum_of_flipflops(self, flipflop_dict):
+    def _calculate_sum_of_flipflops(self, flipflop_dict):
         sum_of_flipflops = 0  # Sum of flipflops in complete design
         for _, signal_name_dict in flipflop_dict.items():
             if "no-clocked-signal-existent" not in signal_name_dict:
@@ -325,10 +331,10 @@ class CompileHDL:
                         sum_of_flipflops += int(signal_prop_dict["flipflops"])
         return sum_of_flipflops
 
-    def __create_table_for_log_tab(self, flipflop_dict, sum_of_flipflops):
+    def _create_table_for_log_tab(self, flipflop_dict, sum_of_flipflops):
         instance_names = sorted(list(flipflop_dict.keys()))
         table = []
-        # The characters '§', '#', '%' will later all be replaced by the character '|' in self.__indent_equal().
+        # The characters '§', '#', '%' will later all be replaced by the character '|' in self._indent_equal().
         # Using these characters instead makes it easy to align them:
         table.append("    | Instance-Name § Signal-Name # Flipflops %")
         if self.design.get_language() == "VHDL":
@@ -366,9 +372,9 @@ class CompileHDL:
                             + " # "
                             + "          %"
                         )
-        index_separator1 = self.__indent_equal(table, "§")
-        index_separator2 = self.__indent_equal(table, "#")
-        index_separator3 = self.__indent_equal(table, "%")
+        index_separator1 = self._indent_equal(table, "§")
+        index_separator2 = self._indent_equal(table, "#")
+        index_separator3 = self._indent_equal(table, "%")
         table_for_log = "\n"
         table_for_log += "    " + "-" * (index_separator3 + 1 - 4) + "\n"
         table_for_log += table[0] + "\n"
@@ -394,7 +400,7 @@ class CompileHDL:
         )
         return table_for_log
 
-    def __indent_equal(self, table, separator_character):
+    def _indent_equal(self, table, separator_character):
         max_index = 0
         for line in table:
             index_of_separator = line.find(separator_character)
@@ -408,7 +414,7 @@ class CompileHDL:
                 table[line_index] = re.sub(r"\|(\s*)([0-9]+)(\s*)", r"|\3\2\1", table[line_index])
         return max_index
 
-    def __put_table_into_messages_tab(self, table_for_log):
+    def _put_table_into_messages_tab(self, table_for_log):
         self.log_tab.insert_line_in_log(table_for_log, state_after_insert="disabled")
         current_working_directory = self.design.get_working_directory()
         current_module_name = self.design.get_module_name()

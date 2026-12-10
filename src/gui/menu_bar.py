@@ -107,6 +107,7 @@ class MenuBar:
                 design,
                 compile_through_hierarchy=False,
                 flipflop_stat=False,
+                toggle_stat=False,
             ),
         )
         self.hdl_menu.add_command(
@@ -119,6 +120,7 @@ class MenuBar:
                 design,
                 compile_through_hierarchy=True,
                 flipflop_stat=False,
+                toggle_stat=False,
             ),
         )
         self.hdl_menu.add_command(
@@ -130,8 +132,21 @@ class MenuBar:
                 design,
                 compile_through_hierarchy=True,
                 flipflop_stat=True,
+                toggle_stat=False,
             ),
         )
+        # self.hdl_menu.add_command(
+        #     label="Compile through Hierarchy with toggle statistic",
+        #     command=lambda: hdl_compile.CompileHDL(
+        #         self.window,
+        #         self.window.notebook_top,
+        #         self.window.notebook_top.log_tab,
+        #         design,
+        #         compile_through_hierarchy=True,
+        #         flipflop_stat=False,
+        #         toggle_stat=True,
+        #     ),
+        # )
 
         self.prefs_menu = tk.Menu(self.prefs_menu_button, tearoff=0)
         self.prefs_menu_button.configure(menu=self.prefs_menu)
@@ -571,6 +586,7 @@ class MenuBar:
                 self.design,
                 compile_through_hierarchy=False,
                 flipflop_stat=False,
+                toggle_stat=False,
             ),
         )
         self.window.bind_all(
@@ -582,6 +598,7 @@ class MenuBar:
                 self.design,
                 compile_through_hierarchy=True,
                 flipflop_stat=False,
+                toggle_stat=False,
             ),
         )
         self.window.bind_all("<Control-f>", lambda event: self._start_find())

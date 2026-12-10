@@ -99,9 +99,9 @@ class VhdlParser:
         self.parse_result["architecture_library_name_positions"] = []
         self.parse_result["architecture_package_name"] = []
         self.parse_result["architecture_package_name_positions"] = []
-        self.parse_result[
-            "architecture_type_declarations"
-        ] = []  # Contains a list of all type definitions found in the architecture declarative part.
+        # self.parse_result["architecture_type_declarations"] Contains a list of all type definitions found
+        # in the architecture declarative part (contains no comments):
+        self.parse_result["architecture_type_declarations"] = []
         self.parse_result["entity_name"] = ""
         self.parse_result["entity_name_positions"] = []
         self.parse_result["architecture_name"] = ""
@@ -195,12 +195,16 @@ class VhdlParser:
         self.parse_result["configuration_target_modules"] = []
         self.parse_result["configuration_target_architectures"] = []
         self.parse_result["signal_constant_variable_names"] = []
+        self.parse_result["signal_constant_variable_names_kind"] = []
         self.parse_result["signal_constant_variable_types"] = []
         self.parse_result["signal_constant_variable_ranges"] = []
+        self.parse_result["signal_constant_variable_constraints"] = []
         self.parse_result["clocked_signals"] = []
-        self.parse_result[
-            "clocked_signals_generate_conditions"
-        ] = []  # Contains a list of conditions for each element of self.parse_result["clocked_signals")
+        # Contains a list of conditions for each element of self.parse_result["clocked_signals"):
+        self.parse_result["clocked_signals_generate_conditions"] = []
+        self.parse_result["additional_code_insertion_point"] = ""
+        self.parse_result["additional_declarations_insertion_point"] = ""
+
         self.architecture_declarations = ""
         self.architecture_body = ""
         self._analyze(word_list)
@@ -229,8 +233,8 @@ class VhdlParser:
         self.number_of_characters_read = end_index_of_search_string_match
         return [
             [word1, start_index_of_word_before_search_string, end_index_of_word_before_search_string],  # Text
-            [word2, start_index_of_search_string_match, end_index_of_search_string_match],
-        ]  # Separator
+            [word2, start_index_of_search_string_match, end_index_of_search_string_match],  # Separator
+        ]
 
     def _analyze(self, word_list):
         generic_definition = ""
@@ -247,6 +251,7 @@ class VhdlParser:
         generate_if_condition_string = ""
 
         for word in word_list:
+            # print("Analyzing word:", word)
             if in_architecture_declarative_region:
                 self.architecture_declarations += word[0]
             if in_architecture_body:
@@ -423,10 +428,10 @@ class VhdlParser:
                     self.parse_result["entity_name_used_in_architecture_positions"] += [[word[1], word[2]]]
             elif self.region == "architecture_declarative_region":
                 if word[0] == "begin":
+                    self.parse_result["additional_declarations_insertion_point"] = word[1]
                     in_architecture_declarative_region = False
-                    self.architecture_declarations = self.architecture_declarations[
-                        1:-5
-                    ]  # remove the first and last word ("\n" after "is", "begin" at the end).
+                    # remove the first character ("\n" after "is") and the last word ("begin").
+                    self.architecture_declarations = self.architecture_declarations[1:-5]
                     in_architecture_body = True
                     self.region = "architecture_body"
                     self.parse_result["keyword_positions"] += [[word[1], word[2]]]
@@ -440,6 +445,10 @@ class VhdlParser:
                     self.region = "signal_constant_variable_declaration"
                     self.return_region = "architecture_declarative_region"
                     self.parse_result["signal_constant_variable_ranges"].append(
+                        ""
+                    )  # default value, because this info might not exist.
+                    # Neu:
+                    self.parse_result["signal_constant_variable_constraints"].append(
                         ""
                     )  # default value, because this info might not exist.
                 elif word[0] == "procedure":
@@ -605,7 +614,7 @@ class VhdlParser:
             elif self.region == "embedded_configuration_end":
                 if word[0] == ";":
                     self.region = "architecture_declarative_region"
-            elif self.region == "type_declaration":
+            elif self.region == "type_declaration":  # in procedure or function declarative region
                 if word[0] == ";":  # When leaving by this condition, only the type-name was declared here.
                     self.region = self.return_region
                 elif word[0] == "is":
@@ -682,6 +691,7 @@ class VhdlParser:
                     self.region = "signal_constant_variable_declaration_type"
                 elif word[0] not in ["", " ", "\n", "\r", "\t"]:
                     self.parse_result["signal_constant_variable_names"].append(word[0])
+                    self.parse_result["signal_constant_variable_names_kind"].append(previous_word[0])  # constant/signal
             elif self.region == "signal_constant_variable_declaration_type":
                 if word[0] == ";":
                     self.region = self.return_region
@@ -692,7 +702,10 @@ class VhdlParser:
                     start_of_signal_constant_variable_declaration_type_integer_range = True
                 elif word[0] == "(":
                     busrange = word[0]
+                    use_as_bus_range = True  # Neu
+                    number_of_words_in_range = 0  # Neu
                     number_of_open_brackets = 1
+                    number_of_close_brackets = 0  # Neu
                     self.region = "signal_constant_variable_declaration_type_range"
                 elif word[0] in [
                     ":=",
@@ -719,16 +732,40 @@ class VhdlParser:
                     else:
                         busrange += word[0]
             elif self.region == "signal_constant_variable_declaration_type_range":
+                number_of_words_in_range += 1  # Neu
                 busrange += word[0]
                 if word[0] == "(":
                     number_of_open_brackets += 1
+                    if number_of_words_in_range == 2:  # Neu
+                        # The range starts with "( <name> (...". This means that this is not a range of the signal,
+                        # but the range of a unconstrained array in a record.
+                        use_as_bus_range = False  # Neu
                 elif word[0] == ")":
-                    number_of_open_brackets -= 1
-                    if number_of_open_brackets == 0:
+                    if number_of_close_brackets != number_of_open_brackets - 1:
+                        number_of_close_brackets += 1
+                    else:
+                        if use_as_bus_range:
+                            busconstraint = ""
+                        else:
+                            busconstraint = busrange
+                            busrange = ""
+                        if self.parse_result["signal_constant_variable_ranges"][-1] == "":
+                            self.parse_result["signal_constant_variable_ranges"][-1] = (
+                                busrange  # Overwrite the default value.
+                            )
+                        else:  # There are several pairs of brackets.
+                            self.parse_result["signal_constant_variable_ranges"][-1] += (
+                                busrange  # Append the next value
+                            )
+                        if self.parse_result["signal_constant_variable_constraints"][-1] == "":
+                            self.parse_result["signal_constant_variable_constraints"][-1] = (
+                                busconstraint  # Overwrite the default value.
+                            )
+                        else:  # There are several pairs of brackets.
+                            self.parse_result["signal_constant_variable_constraints"][-1] += (
+                                busconstraint  # Append the next value
+                            )
                         self.region = "signal_constant_variable_declaration_type"
-                        self.parse_result["signal_constant_variable_ranges"][-1] = (
-                            busrange  # Overwrite the default value
-                        )
                 elif word[0] in ("downto", "to"):
                     self.parse_result["keyword_positions"] += [[word[1], word[2]]]
             elif self.region == "component_declaration_region":
@@ -806,6 +843,10 @@ class VhdlParser:
                     self.parse_result["signal_constant_variable_ranges"].append(
                         ""
                     )  # default value, because this info might not exist.
+                    # Neu:
+                    self.parse_result["signal_constant_variable_constraints"].append(
+                        ""
+                    )  # default value, because this info might not exist.
             elif self.region == "function_declaration":
                 if word[0] == "(":
                     self.region = "interface_declaration"
@@ -839,6 +880,10 @@ class VhdlParser:
                     self.region = "signal_constant_variable_declaration"
                     self.return_region = "function_declarative_region"
                     self.parse_result["signal_constant_variable_ranges"].append(
+                        ""
+                    )  # default value, because this info might not exist.
+                    # Neu:
+                    self.parse_result["signal_constant_variable_constraints"].append(
                         ""
                     )  # default value, because this info might not exist.
             elif (
@@ -1224,6 +1269,7 @@ class VhdlParser:
                     self.parse_result["keyword_positions"] += [[word[1], word[2]]]
                     if in_generate == 0:
                         self.region = "architecture_body_end"
+                        self.parse_result["additional_code_insertion_point"] = word[1]
                         in_architecture_body = False
                         self.architecture_body = self.architecture_body[
                             1:-3
