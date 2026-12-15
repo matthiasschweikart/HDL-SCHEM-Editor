@@ -206,12 +206,18 @@ class HdlCreateFileList:
                 generate_path_value_of_fsm = symbol_definition["generate_path_value"]
             if symbol_definition["language"] == "VHDL":
                 if symbol_definition["number_of_files"] == 1:
-                    filename = os.path.join(generate_path_value_of_fsm, symbol_definition["entity_name"]["name"] + ".vhd")
+                    filename = os.path.join(
+                        generate_path_value_of_fsm, symbol_definition["entity_name"]["name"] + ".vhd"
+                    )
                     if filename not in hdl_file_list:
                         hdl_file_list.append(filename)
                 else:
-                    filename = os.path.join(generate_path_value_of_fsm, symbol_definition["entity_name"]["name"] + "_e.vhd")
-                    filename2 = os.path.join(generate_path_value_of_fsm, symbol_definition["entity_name"]["name"] + "_fsm.vhd")
+                    filename = os.path.join(
+                        generate_path_value_of_fsm, symbol_definition["entity_name"]["name"] + "_e.vhd"
+                    )
+                    filename2 = os.path.join(
+                        generate_path_value_of_fsm, symbol_definition["entity_name"]["name"] + "_fsm.vhd"
+                    )
                     if filename not in hdl_file_list:
                         hdl_file_list.append(filename)
                     if filename2 not in hdl_file_list:
@@ -253,7 +259,9 @@ class HdlCreateFileList:
                 hdlfilename_architecture = None
             else:
                 hdlfilename = os.path.join(generate_path_name, module_name + "_e.vhd")
-                hdlfilename_architecture = os.path.join(generate_path_name, module_name + "_" + architecture_name + ".vhd")
+                hdlfilename_architecture = os.path.join(
+                    generate_path_name, module_name + "_" + architecture_name + ".vhd"
+                )
         return hdl_generate_functions.HdlGenerateFunctions.hdl_must_be_generated(
             path_name, hdlfilename, hdlfilename_architecture, show_message=True
         )

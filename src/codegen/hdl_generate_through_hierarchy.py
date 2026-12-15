@@ -57,7 +57,9 @@ class HdlGenerateHierarchy:  # Called by menu_bar (for generate HDL) or by updat
                 hdlfilename_architecture = None
             else:
                 hdlfilename = os.path.join(generate_path_value, module_name + "_e.vhd")
-                hdlfilename_architecture = os.path.join(generate_path_value, module_name + "_" + architecture_name + ".vhd")
+                hdlfilename_architecture = os.path.join(
+                    generate_path_value, module_name + "_" + architecture_name + ".vhd"
+                )
         else:
             hdlfilename = os.path.join(generate_path_value, module_name + ".v")
             hdlfilename_architecture = None
@@ -154,9 +156,13 @@ class HdlGenerateHierarchy:  # Called by menu_bar (for generate HDL) or by updat
             number_of_files_of_fsm = symbol_definition["number_of_files"]
         if symbol_definition["language"] == "VHDL":
             if number_of_files_of_fsm == 1:
-                hdlfilename = os.path.join(generate_path_value_of_fsm, symbol_definition["entity_name"]["name"] + ".vhd")
+                hdlfilename = os.path.join(
+                    generate_path_value_of_fsm, symbol_definition["entity_name"]["name"] + ".vhd"
+                )
             else:
-                hdlfilename = os.path.join(generate_path_value_of_fsm, symbol_definition["entity_name"]["name"] + "_e.vhd")
+                hdlfilename = os.path.join(
+                    generate_path_value_of_fsm, symbol_definition["entity_name"]["name"] + "_e.vhd"
+                )
         else:
             hdlfilename = os.path.join(generate_path_value_of_fsm, symbol_definition["entity_name"]["name"] + ".v")
         path_name = symbol_definition["filename"]

@@ -72,16 +72,17 @@ class CompileHDL:
             hdlfilename_architecture = None
         else:
             if self.design.get_number_of_files() == 1:
-                hdlfilename = os.path.join(self.design.get_generate_path_value(), self.design.get_module_name() + ".vhd")
+                hdlfilename = os.path.join(
+                    self.design.get_generate_path_value(), self.design.get_module_name() + ".vhd"
+                )
                 hdlfilename_architecture = None
             else:
-                hdlfilename = os.path.join(self.design.get_generate_path_value(), self.design.get_module_name() + "_e.vhd")
+                hdlfilename = os.path.join(
+                    self.design.get_generate_path_value(), self.design.get_module_name() + "_e.vhd"
+                )
                 hdlfilename_architecture = os.path.join(
                     self.design.get_generate_path_value(),
-                    self.design.get_module_name()
-                    + "_"
-                    + self.design.get_architecture_name()
-                    + ".vhd"
+                    self.design.get_module_name() + "_" + self.design.get_architecture_name() + ".vhd",
                 )
         return hdl_generate_functions.HdlGenerateFunctions.hdl_must_be_generated(
             self.design.get_path_name(), hdlfilename, hdlfilename_architecture, show_message=True
@@ -242,11 +243,7 @@ class CompileHDL:
         generate_path_value = self.design.get_generate_path_value()
         file_name1 = os.path.join(generate_path_value, module_name + "_e.vhd")
         file_name2 = os.path.join(
-            generate_path_value,
-            module_name
-            + "_"
-            + self.window.notebook_top.diagram_tab.architecture_name
-            + ".vhd"
+            generate_path_value, module_name + "_" + self.window.notebook_top.diagram_tab.architecture_name + ".vhd"
         )
         file_name3 = os.path.join(generate_path_value, module_name + ".vhd")
         if self.design.get_language() == "Verilog":
