@@ -3,6 +3,7 @@ This class creates HDL for a hierachical design through all hierarchies.
 """
 
 import json
+import os
 import subprocess
 from datetime import datetime
 from tkinter import messagebox
@@ -52,13 +53,13 @@ class HdlGenerateHierarchy:  # Called by menu_bar (for generate HDL) or by updat
         path_name = sub_window.design.get_path_name()
         if sub_window.design.get_language() == "VHDL":
             if sub_window.design.get_number_of_files() == 1:
-                hdlfilename = generate_path_value + "/" + module_name + ".vhd"
+                hdlfilename = os.path.join(generate_path_value, module_name + ".vhd")
                 hdlfilename_architecture = None
             else:
-                hdlfilename = generate_path_value + "/" + module_name + "_e.vhd"
-                hdlfilename_architecture = generate_path_value + "/" + module_name + "_" + architecture_name + ".vhd"
+                hdlfilename = os.path.join(generate_path_value, module_name + "_e.vhd")
+                hdlfilename_architecture = os.path.join(generate_path_value, module_name + "_" + architecture_name + ".vhd")
         else:
-            hdlfilename = generate_path_value + "/" + module_name + ".v"
+            hdlfilename = os.path.join(generate_path_value, module_name + ".v")
             hdlfilename_architecture = None
         if (
             self.force
@@ -153,11 +154,11 @@ class HdlGenerateHierarchy:  # Called by menu_bar (for generate HDL) or by updat
             number_of_files_of_fsm = symbol_definition["number_of_files"]
         if symbol_definition["language"] == "VHDL":
             if number_of_files_of_fsm == 1:
-                hdlfilename = generate_path_value_of_fsm + "/" + symbol_definition["entity_name"]["name"] + ".vhd"
+                hdlfilename = os.path.join(generate_path_value_of_fsm, symbol_definition["entity_name"]["name"] + ".vhd")
             else:
-                hdlfilename = generate_path_value_of_fsm + "/" + symbol_definition["entity_name"]["name"] + "_e.vhd"
+                hdlfilename = os.path.join(generate_path_value_of_fsm, symbol_definition["entity_name"]["name"] + "_e.vhd")
         else:
-            hdlfilename = generate_path_value_of_fsm + "/" + symbol_definition["entity_name"]["name"] + ".v"
+            hdlfilename = os.path.join(generate_path_value_of_fsm, symbol_definition["entity_name"]["name"] + ".v")
         path_name = symbol_definition["filename"]
         if (
             self.force
