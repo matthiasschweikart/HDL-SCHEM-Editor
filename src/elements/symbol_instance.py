@@ -39,6 +39,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import tkinter as tk
 from tkinter import messagebox
 
@@ -1420,6 +1421,9 @@ class Symbol:
 
     def open_source_code(self, root, window, path_name, arch_name):
         """Opens the source code of the symbol in the appropriate editor."""
+        # Normalize the path at the beginning
+        path_name = os.path.normpath(path_name)
+        
         for open_window in schematic_window.SchematicWindow.open_window_dict:
             if open_window.design.get_path_name() == path_name:
                 if (
@@ -1464,9 +1468,18 @@ class Symbol:
                 )
                 return
 
+            # Normalize paths to use correct separators for the current OS
+            path_name = os.path.normpath(path_name)
+            
+            # Normalize command paths - replace backslashes with forward slashes on Unix-like systems
+            if sys.platform != "win32":
+                command = command.replace("\\", "/")
+            
             # Under linux the command must be an array:
             cmd = []
-            cmd.extend(command.split())
+            # Split command while preserving quoted arguments
+            for part in command.split():
+                cmd.append(part)
             cmd.append(path_name)
             try:
                 # Wenn der Sub-Prozess beim Start viele Ausgaben macht, dann scheint er sich sofort zu beenden.
@@ -1479,13 +1492,24 @@ class Symbol:
                 # Not used, because it blocks HSE:
                 # for line in process.stdout: # Terminates when process.stdout is closed.
                 #     window.notebook_top.log_tab.insert_line_in_log(line, state_after_insert="disabled")
-            except FileNotFoundError:
+            except FileNotFoundError as e:
+                # Provide more detailed error information
+                error_msg = f"Error when running {command}\n"
+                error_msg += f"File: {path_name}\n"
+                error_msg += f"Details: {str(e)}\n\n"
+                error_msg += "This often means either:\n"
+                error_msg += "1. The editor command path is incorrect\n"
+                error_msg += "2. The file path contains invalid characters\n"
+                error_msg += "3. File path uses wrong separators (backslash vs forward slash)"
                 messagebox.showerror(
-                    "Error in HDL-SCHEM-Editor", "Error when running " + command + ' "' + path_name + '"'
+                    "Error in HDL-SCHEM-Editor", error_msg
                 )
 
     def _try_to_replace_not_found_name_by_correct_one(self, window, path_name):
         """Rename the path_name"""
+        # Normalize the path first
+        path_name = os.path.normpath(path_name)
+        
         _, file_name = os.path.split(path_name)
         path_name_parent = window.design.get_path_name()
         directory_parent, _ = os.path.split(path_name_parent)
