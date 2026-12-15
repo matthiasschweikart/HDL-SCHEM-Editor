@@ -50,7 +50,7 @@ class CompileHDL:
             return
         notebook.show_tab("Messages")
         self._put_header_in_message_tab()
-        if self.compile_through_hierarchy or flipflop_stat:
+        if self.compile_through_hierarchy or flipflop_stat or toggle_stat:
             hdl_file_list_creator = hdl_create_file_list.HdlCreateFileList(self, window, self.log_tab)
             if flipflop_stat:
                 hdl_file_list_name, hdl_file_list = hdl_file_list_creator.get_hdl_file_list()
@@ -63,23 +63,22 @@ class CompileHDL:
         if self.run_compile:  # Can be set to False by HdlCreateFileList.
             commands = self._get_commands_as_list()
             # Run the commands in a asynchronous task, so that the GUI remains responsive:
-            runjob = Thread(target=self._run_commands, args=[commands, flipflop_stat])
+            runjob = Thread(target=self._run_commands, args=[commands, flipflop_stat, toggle_stat])
             runjob.start()
 
     def _hdl_is_not_up_to_date(self):
         if self.design.get_language() != "VHDL":
-            hdlfilename = self.design.get_generate_path_value() + "/" + self.design.get_module_name() + ".v"
+            hdlfilename = os.path.join(self.design.get_generate_path_value(), self.design.get_module_name() + ".v")
             hdlfilename_architecture = None
         else:
             if self.design.get_number_of_files() == 1:
-                hdlfilename = self.design.get_generate_path_value() + "/" + self.design.get_module_name() + ".vhd"
+                hdlfilename = os.path.join(self.design.get_generate_path_value(), self.design.get_module_name() + ".vhd")
                 hdlfilename_architecture = None
             else:
-                hdlfilename = self.design.get_generate_path_value() + "/" + self.design.get_module_name() + "_e.vhd"
-                hdlfilename_architecture = (
-                    self.design.get_generate_path_value()
-                    + "/"
-                    + self.design.get_module_name()
+                hdlfilename = os.path.join(self.design.get_generate_path_value(), self.design.get_module_name() + "_e.vhd")
+                hdlfilename_architecture = os.path.join(
+                    self.design.get_generate_path_value(),
+                    self.design.get_module_name()
                     + "_"
                     + self.design.get_architecture_name()
                     + ".vhd"
@@ -121,26 +120,25 @@ class CompileHDL:
             return False
         if not os.path.isdir(working_directory):
             os.mkdir(working_directory)
-        if not os.path.isdir(working_directory + "/" + module_name):
-            if os.path.isfile(working_directory + "/" + module_name):
+        working_directory_with_module = os.path.join(working_directory, module_name)
+        if not os.path.isdir(working_directory_with_module):
+            if os.path.isfile(working_directory_with_module):
                 messagebox.showerror(
                     "Error in HDL-SCHEM-Editor",
                     "Could not create working directory:\n"
-                    + working_directory
-                    + "/"
-                    + module_name
+                    + working_directory_with_module
                     + " as there is already a file with the same name.",
                 )
                 return True
             else:
-                os.mkdir(working_directory + "/" + module_name)
+                os.mkdir(working_directory_with_module)
         try:
-            os.chdir(working_directory + "/" + module_name)
+            os.chdir(working_directory_with_module)
             return False
         except FileNotFoundError:
             messagebox.showerror(
                 "Error in HDL-SCHEM-Editor",
-                "Could not change to working directory:\n" + working_directory + "/" + module_name,
+                "Could not change to working directory:\n" + working_directory_with_module,
             )
             return True
 
@@ -156,10 +154,10 @@ class CompileHDL:
             "Working Directory: " + self.window.design.get_working_directory() + "\n", state_after_insert="disabled"
         )
 
-    def _run_commands(self, commands, flipflop_stat):
+    def _run_commands(self, commands, flipflop_stat, toggle_stat):
         self.window.config(cursor="watch")
         for command in commands:
-            success = self._execute(command, flipflop_stat)
+            success = self._execute(command, flipflop_stat, toggle_stat)
             if not success:
                 break
         end_time = datetime.now()
@@ -169,7 +167,7 @@ class CompileHDL:
         )
         self.window.config(cursor="arrow")
 
-    def _execute(self, command, flipflop_stat):
+    def _execute(self, command, flipflop_stat, toggle_stat):
         command_array = shlex.split(command)  # Does not split quoted sub-strings with blanks.
         self._replace_variables(command_array)
         if not command_array:
@@ -178,6 +176,7 @@ class CompileHDL:
             self.log_tab.insert_line_in_log(command_part + " ", state_after_insert="disabled")
         self.log_tab.insert_line_in_log("\n", state_after_insert="disabled")
         flipflop_stat_list = []
+        toggle_stat_list = []
         try:
             process = subprocess.Popen(
                 command_array,
@@ -189,6 +188,9 @@ class CompileHDL:
             for line in process.stdout:  # Terminates when process.stdout is closed.
                 if flipflop_stat and "flipflop_statistics for instance" in line:
                     flipflop_stat_list.append(line)
+                elif toggle_stat and "toggle_statistics for instance" in line:
+                    # Handle toggle statistics if needed
+                    toggle_stat_list.append(line)
                 elif line != "\n":  # VHDL report-statements cause empty lines which mess up the protocol.
                     # print("line =", line)
                     self.log_tab.insert_line_in_log(line, state_after_insert="disabled")
@@ -212,30 +214,45 @@ class CompileHDL:
         if flipflop_stat and flipflop_stat_list:
             # When several commands are concatenated in "compile through hierarchy command",
             # then flipflop_stat_list is filled only by 1 command.
-            self._write_simulator_messages_into_file(flipflop_stat_list)
+            self._write_simulator_messages_into_file("flipflop", flipflop_stat_list)
             flipflop_dict = self._create_flipflop_dict_from_simulator_messages(flipflop_stat_list)
             sum_of_flipflops = self._calculate_sum_of_flipflops(flipflop_dict)
             table_for_log = self._create_table_for_log_tab(flipflop_dict, sum_of_flipflops)
-            self._put_table_into_messages_tab(table_for_log)
+            self._put_flipflop_table_into_messages_tab(table_for_log)
+        if toggle_stat and toggle_stat_list:
+            # When several commands are concatenated in "compile through hierarchy command",
+            # then toggle_stat_list is filled only by 1 command.
+            self._write_simulator_messages_into_file("toggle", toggle_stat_list)
+            toggle_dict = self._create_toggle_dict_from_simulator_messages(toggle_stat_list)
+            toggle_table = self._create_toggle_table(toggle_dict)
+            # Create a table for toggle statistics for the log tab.
+            # Zeilenanfang löschen
+            # Instance-name holen
+            # Signal-Namen holen
+            # Wenn "reached" enthalten, dann Zustandsnamen holen
+            # Anzahl holen
+            # Weil die Reihenfolge der Meldunge unklar ist, alles in einen Dictionary einfügen:
+            # Schlüssel: (Instance-Name, Signal-Name, Zustandsname)
+            # Wert: Anzahl
+            self._put_toggle_table_into_messages_tab(toggle_table)
         return True
 
     def _replace_variables(self, command_array):
         module_name = self.design.get_module_name()
         generate_path_value = self.design.get_generate_path_value()
-        file_name1 = generate_path_value + "/" + module_name + "_e.vhd"
-        file_name2 = (
-            generate_path_value
-            + "/"
-            + module_name
+        file_name1 = os.path.join(generate_path_value, module_name + "_e.vhd")
+        file_name2 = os.path.join(
+            generate_path_value,
+            module_name
             + "_"
             + self.window.notebook_top.diagram_tab.architecture_name
             + ".vhd"
         )
-        file_name3 = generate_path_value + "/" + module_name + ".vhd"
+        file_name3 = os.path.join(generate_path_value, module_name + ".vhd")
         if self.design.get_language() == "Verilog":
-            file_name4 = generate_path_value + "/" + module_name + ".v"
+            file_name4 = os.path.join(generate_path_value, module_name + ".v")
         elif self.design.get_language() == "SystemVerilog":
-            file_name4 = generate_path_value + "/" + module_name + ".sv"
+            file_name4 = os.path.join(generate_path_value, module_name + ".sv")
         else:
             file_name4 = ""
         for index, _ in enumerate(command_array):
@@ -248,12 +265,12 @@ class CompileHDL:
                 r"\$hdl-file-list", "hdl_file_list_" + module_name + ".txt", command_array[index]
             )
 
-    def _write_simulator_messages_into_file(self, flipflop_stat_list):
+    def _write_simulator_messages_into_file(self, kind, stat_list):
         # The file is written into the current working directory, which is the directory set in the Control-tab or
         # the directory where HSE was started.
-        with open("flipflop_statistic_simulator_messages.txt", "w", encoding="utf-8") as fileobject:
-            for flipflop_stat_list_line in flipflop_stat_list:
-                fileobject.write(flipflop_stat_list_line)
+        with open(f"{kind}_statistic_simulator_messages.txt", "w", encoding="utf-8") as fileobject:
+            for stat_list_line in stat_list:
+                fileobject.write(stat_list_line)
 
     def _create_flipflop_dict_from_simulator_messages(self, flipflop_stat_list):
         flipflop_dict = {}
@@ -372,9 +389,9 @@ class CompileHDL:
                             + " # "
                             + "          %"
                         )
-        index_separator1 = self._indent_equal(table, "§")
-        index_separator2 = self._indent_equal(table, "#")
-        index_separator3 = self._indent_equal(table, "%")
+        index_separator1 = self._indent_equal(table, "§", shift_right=False)
+        index_separator2 = self._indent_equal(table, "#", shift_right=False)
+        index_separator3 = self._indent_equal(table, "%", shift_right=True)
         table_for_log = "\n"
         table_for_log += "    " + "-" * (index_separator3 + 1 - 4) + "\n"
         table_for_log += table[0] + "\n"
@@ -400,7 +417,7 @@ class CompileHDL:
         )
         return table_for_log
 
-    def _indent_equal(self, table, separator_character):
+    def _indent_equal(self, table, separator_character, shift_right=False):
         max_index = 0
         for line in table:
             index_of_separator = line.find(separator_character)
@@ -410,11 +427,11 @@ class CompileHDL:
             index_of_separator = line.find(separator_character)
             delta = max_index - index_of_separator
             table[line_index] = re.sub(separator_character, " " * delta + "|", line)
-            if separator_character == "%":
-                table[line_index] = re.sub(r"\|(\s*)([0-9]+)(\s*)", r"|\3\2\1", table[line_index])
+            if shift_right:
+                table[line_index] = re.sub(r"\|(\s*)([0-9.]+)(\s*)", r"|\3\2\1", table[line_index])
         return max_index
 
-    def _put_table_into_messages_tab(self, table_for_log):
+    def _put_flipflop_table_into_messages_tab(self, table_for_log):
         self.log_tab.insert_line_in_log(table_for_log, state_after_insert="disabled")
         current_working_directory = self.design.get_working_directory()
         current_module_name = self.design.get_module_name()
@@ -428,5 +445,126 @@ class CompileHDL:
             + current_module_name
             + "/"
             + "flipflop_statistic_simulator_messages.txt\n\n",
+            state_after_insert="disabled",
+        )
+
+    def _create_toggle_dict_from_simulator_messages(self, toggle_stat_list):
+        toggle_dict = {}
+        for line in toggle_stat_list:
+            line_short = line.split("toggle_statistics for instance")[1]
+            word_list = line_short.split()
+            instance_name = word_list[0]
+            signal_name = word_list[1].split("(")[0]  # remove all indices
+            if word_list[3] == "reached":
+                state_name = word_list[4]
+                count = word_list[5]
+            else:
+                state_name = ""
+                count = word_list[4]
+            if instance_name not in toggle_dict:
+                toggle_dict[instance_name] = {}
+            if signal_name not in toggle_dict[instance_name]:
+                toggle_dict[instance_name][signal_name] = {}
+                toggle_dict[instance_name][signal_name]["count"] = []
+                toggle_dict[instance_name][signal_name]["state_name"] = []
+            toggle_dict[instance_name][signal_name]["count"].append(int(count))
+            toggle_dict[instance_name][signal_name]["state_name"].append(state_name)
+        return toggle_dict
+
+    def _create_toggle_table(self, toggle_dict):
+        instance_names = sorted(list(toggle_dict.keys()))
+        table = []
+        # The characters '§', '#', '%' will later all be replaced by the character '|' in self._indent_equal().
+        # Using these characters instead makes it easy to align them:
+        table.append("    | Instance-Name § Signal-Name # Count % State &")
+        if self.design.get_language() == "VHDL":
+            separator_character = ":"
+            index_of_instance_name = -2
+        else:
+            separator_character = "."
+            index_of_instance_name = -1
+        if instance_names:
+            indent_init = instance_names[0].count(separator_character)
+            for instance_name in instance_names:
+                indent_new = instance_name.count(separator_character)
+                if separator_character in instance_name:
+                    instance_name_short = instance_name.split(separator_character)[index_of_instance_name]
+                else:  # This is for simulators which use a different character as separator.
+                    instance_name_short = instance_name
+                signal_names = sorted(list(toggle_dict[instance_name].keys()))
+                for signal_name in signal_names:
+                    count_list = toggle_dict[instance_name][signal_name]["count"]
+                    state_list = toggle_dict[instance_name][signal_name]["state_name"]
+                    if state_list[0] == "":
+                        count = (
+                            str(min(count_list)) + "..." + str(max(count_list))
+                            if len(count_list) > 1
+                            else str(count_list[0])
+                        )
+                        table.append(
+                            "    | "
+                            + " " * 4 * (indent_new - indent_init)
+                            + instance_name_short
+                            + " § "
+                            + signal_name
+                            + " # "
+                            + count
+                            + " % "
+                            + ""
+                            + " &"
+                        )
+                    else:
+                        for index, state in enumerate(state_list):
+                            table.append(
+                                "    | "
+                                + " " * 4 * (indent_new - indent_init)
+                                + instance_name_short
+                                + " § "
+                                + signal_name
+                                + " # "
+                                + str(count_list[index])
+                                + " % "
+                                + state
+                                + " &"
+                            )
+        index_separator1 = self._indent_equal(table, "§", shift_right=False)
+        index_separator2 = self._indent_equal(table, "#", shift_right=False)
+        index_separator3 = self._indent_equal(table, "%", shift_right=True)
+        index_separator4 = self._indent_equal(table, "&", shift_right=False)
+        table_for_log = "\n"
+        table_for_log += "    " + "-" * (index_separator4 + 1 - 4) + "\n"  # Border before headline
+        table_for_log += table[0] + "\n"  # Headline
+        table_for_log += (  # Border after headline
+            "    "
+            + "-" * (index_separator1 - 4)
+            + "+"
+            + "-" * (index_separator2 - index_separator1 - 1)
+            + "+"
+            + "-" * (index_separator3 - index_separator2 - 1)
+            + "+"
+            + "-" * (index_separator4 - index_separator3)
+            + "\n"
+        )
+        for line_index, line in enumerate(table):
+            if line_index != 0:
+                table_for_log += line + "\n"  # Table content
+        table_for_log += "    " + "-" * (index_separator4 + 1 - 4) + "\n"  # Border after table
+
+        return table_for_log
+
+    def _put_toggle_table_into_messages_tab(self, toggle_table):
+        self.log_tab.insert_line_in_log(toggle_table, state_after_insert="disabled")
+        current_working_directory = self.design.get_working_directory()
+        current_module_name = self.design.get_module_name()
+        if "/" in current_working_directory:
+            current_working_directory += "/"
+        else:
+            current_working_directory += "\\"
+        self.log_tab.insert_line_in_log(
+            "File with all simulator messages regarding toggle statistic:\n"
+            + current_working_directory
+            + current_module_name
+            + "/"
+            + "toggle_statistic_simulator_messages.txt\n\n",
             state_after_insert="disabled",
         )

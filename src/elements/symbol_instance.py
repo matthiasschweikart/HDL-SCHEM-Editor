@@ -1489,7 +1489,7 @@ class Symbol:
         _, file_name = os.path.split(path_name)
         path_name_parent = window.design.get_path_name()
         directory_parent, _ = os.path.split(path_name_parent)
-        new_path_name = directory_parent + "/" + file_name
+        new_path_name = os.path.join(directory_parent, file_name)
         if os.path.isfile(new_path_name):
             use_new_filename = messagebox.askquestion(
                 "Source file not found",

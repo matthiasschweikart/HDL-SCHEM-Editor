@@ -1,10 +1,10 @@
 """
 This class reads all files found in the given hdl-file-list.
-For each entity the ranges of all ports and signals are determined.
+Each HDL file is modified and stored in a new file:
 At each entity the output ports are converted into buffer ports (to be able to read them).
-At each entity and for each port- and signal-slice a toggle counter is added.
-At each entity a process is added which detects the simulation end and reports all toggle-counter values.
-A new package is added and used at each entity to detect the simulation end.
+For each port- and signal-slice a toggle-counter is added.
+For each toggle-counter a process is added which detects the simulation end and reports the toggle-counter value.
+A new package with a package signal is added and used at each module to communicate and detect the simulation end.
 The hdl-file-list is modified to contain the new HDL file names.
 """
 
@@ -60,7 +60,7 @@ class GenerateToggleStat:
         all_new_file_names = []
         for library in modules_dict:
             for entity in modules_dict[library]:
-                print("Processing entity:", entity)
+                # print("Processing entity:", entity)
                 new_file_names = self._extend_hdl_code_with_toggle_stat(
                     modules_dict[library][entity], pkg_type_names, pkg_type_declarations
                 )
@@ -155,8 +155,6 @@ class GenerateToggleStat:
         self._analyze_type_declaration_of_signal(signal_name, signal_sub_type, signal_sub_type_range)
 
     def _analyze_record(self, signal_name, type_declaration):
-        # this_record_name = ""
-        # this_record_name += self.name_and_range_list[-1]
         this_record_name = self.name_and_range_list[-1]
         signal_definitions = self._convert_slice_definitions_into_signal_definitions(type_declaration)
         vhdl_parser_object = vhdl_parsing.VhdlParser(
@@ -190,14 +188,14 @@ class GenerateToggleStat:
             self.name_and_range_list[-1] += ":" + value
             if index != len(values) - 1:
                 self.name_and_range_list.append(slice_name)
-        # self.name_and_range_list[-1] += "(" + ",".join(values) + ")"
 
     def _get_type_declaration(self, signal_type, signal_range):
         for type_declaration in self.all_type_declarations:
             if type_declaration[1] == signal_type:
+                copy_of_type_declaration = type_declaration.copy()
                 if type_declaration[4] == "range_from_signal":
-                    type_declaration[4] = signal_range
-                return type_declaration
+                    copy_of_type_declaration[4] = signal_range
+                return copy_of_type_declaration
         return []
 
     def _convert_slice_definitions_into_signal_definitions(self, type_declaration):

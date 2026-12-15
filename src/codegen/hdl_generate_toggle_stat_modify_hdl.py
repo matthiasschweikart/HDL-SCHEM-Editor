@@ -4,7 +4,7 @@ single
 bus1(7 downto 0)
 bus2(g_width-1 downto 0)
 bus3(2 downto 0)(13 downto 6)
-state:init  (for each other value of state an additional name will be in the list)
+state:init  (for each other value of state an additional line will be in the list)
 rec0.slice1
 rec1.slice1(7 downto 0)
 rec2.slice1.subslice1(3 to 4)
@@ -55,21 +55,17 @@ signal-name in sensitivity-list:
     This name is created by replacing the ranges with their respective indices.
 counter-name:
     If there are no ranges and the signal is not an enumeration,
-    the counter name is created by prefixing the signal name with 'counter_'.
-    If there are no ranges and the signal is an enumeration, then there is a counter for each enumeration-value and
-    the counter name is created by prefixing the signal name with 'enum_counter_' and appending the enumeration value.
+    the counter name is created by prefixing the signal name with 'togglecounter_'.
+    If there are no ranges and the signal is an enumeration, then there is a counter for each enumeration-value and the
+    counter name is created by prefixing the signal name with 'enum_togglecounter_' and appending the enumeration value.
     If there are ranges, then the counter is used inside the generates.
-    Then first the counter-name is created by removing the ranges from the signal name.
-    Then the dots are replaced with underscores.
-    The result is appended to 'counter_' or 'enum_counter_'.
-counter-slice:
-    The counter-slice is needed inside the generate if ranges exist for the signal.
-    The indices for the counter-slice are created in the form 'range_0', 'range_1', etc. and are
-    appended in brackets to the counter-name.
+    Then the counter-name is created by removing the ranges from the signal name and
+    then the dots are replaced with underscores.
+    The result is appended to 'togglecounter_' or 'enum_togglecounter_'.
 signal-declaration for counter:
     If there is no range, then the counter is declared as a simple natural signal.
-    If there are ranges, then the counter is declared as a signal of type t_toggle_stat_natural_array'.
-    In this case in the signal declaration all ranges must be appended to the counter-name.
+    If there are ranges, then the counter is declared as a signal of type t_toggle_stat_natural_<n>d_array'.
+    In this case all ranges must be appended to the type name.
 
 For each signal these variables are created:
     - signal: the signal name reduced by the enumeration value if applicable
@@ -77,8 +73,7 @@ For each signal these variables are created:
     - ranges: the list of ranges in the signal
     - range_indices: the list of range index names corresponding to the ranges in the signal
     - sensitivity_list_entry: the signal-name where each range is replaced by its corresponding range index name
-    - counter_name: the name of the counter for the signal
-    - counter_slice: the slice of the counter used inside the generate for the assignment
+    - counter_name: the name of the counter(s) for the signal
 """
 
 import re
@@ -91,10 +86,9 @@ class ModifyHdl:
         processes = ""
         report_processes = ""
         max_number_of_ranges = 0
-        counter_names = []
-        signal_declarations = []
+        signal_declarations = ""
         for name_and_range_list in all_name_and_range_lists:  # For each signal a list exists.
-            for signal in name_and_range_list:  # If no record/enumeration is envolved, there is only 1 entry, else more
+            for signal in name_and_range_list:  # If no record/enumeration is envolved: Only 1 entry, else more
                 signal, enum_v = self._split_enumeration_value_from(signal)
                 range_indices, ranges = self._get_ranges(signal)  # range_indices = ["range_0,", "range_1,", ...]
                 max_number_of_ranges = max(max_number_of_ranges, len(ranges))  # ranges = ["(3 downto 0)","(5 to 3)"..]
@@ -102,42 +96,23 @@ class ModifyHdl:
                 generate_labels = self._create_generate_labels(signal_name, enum_v, range_indices, ranges)
                 sensitivity_list_entry = self._replace_ranges_by_index_variable(signal, ranges)
                 counter_name = self._create_counter_name(signal_name, enum_v)
-                counter_names.append(counter_name)
-                signal_declaration = self._create_signal_declaration(counter_name, ranges)
-                signal_declarations.append(signal_declaration)
-                counter_slice = self._create_counter_slice(counter_name, range_indices)
+                signal_declarations += self._create_signal_declaration(counter_name, ranges)
                 processes += self._create_counter_process(
-                    ranges, range_indices, generate_labels, counter_name, counter_slice, enum_v, sensitivity_list_entry
+                    ranges, range_indices, generate_labels, counter_name, enum_v, sensitivity_list_entry
                 )
                 report_processes += self._create_counter_report_process(
-                    module_dict, generate_labels, counter_name, ranges, range_indices
+                    module_dict, generate_labels, counter_name, ranges, range_indices, enum_v
                 )
         type_declarations = self._create_type_declarations(max_number_of_ranges)
-        # Modify original HDL code:
-        if module_dict["architecture_file_name"] == "":
-            original_file_name = module_dict["entity_file_name"]
-            hdl = module_dict["entity_hdl"]
-        else:
-            original_file_name = module_dict["architecture_file_name"]
-            hdl = module_dict["architecture_hdl"]
-        hdl = self._add_all_changes_to_hdl(
-            hdl, module_dict, type_declarations, signal_declarations, processes, report_processes
+        hdl, original_file_name = self._create_new_hdl_code(
+            module_dict, type_declarations, signal_declarations, processes, report_processes
         )
-        # File write:
         new_file_name = re.sub(r"\.vhd", "_toggle_stat.vhd", original_file_name)
         with open(new_file_name, "w") as f:
             f.write(hdl)
         self.new_file_names.append([original_file_name, new_file_name])
-
-        # Change output ports to buffer ports:
         if module_dict["architecture_file_name"] != "":
-            # There are 2 files, so the ports need to be changed in the entity HDL:
-            entity_hdl = module_dict["entity_hdl"]
-            entity_hdl = self._change_out_ports_to_buffer_ports(module_dict, entity_hdl)
-            entity_file_name_for_code_insertion = re.sub(r"\.vhd", "_toggle_stat.vhd", module_dict["entity_file_name"])
-            with open(entity_file_name_for_code_insertion, "w") as f:
-                f.write(entity_hdl)
-                self.new_file_names.append([module_dict["entity_file_name"], entity_file_name_for_code_insertion])
+            self._change_out_ports_to_buffer_ports_in_entity(module_dict)
 
     def get_new_file_names(self):
         return self.new_file_names
@@ -206,31 +181,23 @@ class ModifyHdl:
         return generate_labels
 
     def _create_counter_name(self, signal_name, enum_v):
-        counter_name = f"counter_{signal_name}" if not enum_v else f"enum_counter_{signal_name}{enum_v}"
+        counter_name = f"togglecounter_{signal_name}" if not enum_v else f"enum_togglecounter_{signal_name}{enum_v}"
         return counter_name
 
     def _create_signal_declaration(self, counter_name, ranges):
         if not ranges:
-            signal_declaration = f"signal {counter_name} : natural;\n"
+            signal_declaration = f"    signal {counter_name} : natural;\n"
         else:
             number_of_ranges = len(ranges)
-            signal_declaration = f"signal {counter_name}"
+            signal_declaration = f"    signal {counter_name}"
             signal_declaration += f" : t_toggle_stat_natural_{number_of_ranges}d_array"
             for single_range in ranges:
                 signal_declaration += single_range
             signal_declaration += ";\n"
         return signal_declaration
 
-    def _create_counter_slice(self, counter_name, range_indices):
-        if not range_indices:
-            return ""
-        counter_slice = counter_name
-        for range_index in range_indices:
-            counter_slice += f"({range_index})"
-        return counter_slice
-
     def _create_counter_process(
-        self, ranges, range_indices, generate_labels, counter_name, counter_slice, enum_v, sensitivity_list_entry
+        self, ranges, range_indices, generate_labels, counter_name, enum_v, sensitivity_list_entry
     ):
         process = ""
         if not ranges:
@@ -238,13 +205,14 @@ class ModifyHdl:
             process += self._create_process(indent, sensitivity_list_entry, counter_name, enum_v)
         else:
             for index, generate_label in enumerate(generate_labels):
+                counter_name += f"({range_indices[index]})"
                 range_without_brackets = ranges[index].strip("()")
                 process += (
                     " " * (index + 1) * 4
                     + f"{generate_label}: for {range_indices[index]} in {range_without_brackets} generate\n"
                 )
             indent = index + 2
-            process += self._create_process(indent, sensitivity_list_entry, counter_slice, enum_v)
+            process += self._create_process(indent, sensitivity_list_entry, counter_name, enum_v)
             for generate_label in reversed(generate_labels):
                 process += " " * (index + 1) * 4 + f"end generate {generate_label};\n"
                 index -= 1
@@ -254,21 +222,23 @@ class ModifyHdl:
         process = " " * indent * 4 + "process(" + sensitivity_list_entry + ")\n"
         process += " " * indent * 4 + "begin\n"
         if not enum_v:
-            process += " " * (indent + 1) * 4 + f"{counter_name} <= {counter_name} + 1;\n"
-        else:
-            process += " " * (indent + 1) * 4 + f"if {sensitivity_list_entry} = {enum_v[1:]} then\n"
+            process += " " * (indent + 1) * 4 + f"if now/=0 ns and {counter_name}<natural'high then\n"
             process += " " * (indent + 2) * 4 + f"{counter_name} <= {counter_name} + 1;\n"
             process += " " * (indent + 1) * 4 + "end if;\n"
-        process += " " * (indent + 1) * 4 + "sim_end <= 'H' after 1000 ms, '1' after 1000 ms + 1 ps;\n"
+        else:
+            process += " " * (indent + 1) * 4 + f"if now /= 0 ns and {sensitivity_list_entry} = {enum_v[1:]} then\n"
+            process += " " * (indent + 2) * 4 + f"{counter_name} <= {counter_name} + 1;\n"
+            process += " " * (indent + 1) * 4 + "end if;\n"
+        process += " " * (indent + 1) * 4 + "sim_end <= '0', '1' after 1000 ms;\n"
         process += " " * indent * 4 + "end process;\n"
         return process
 
-    def _create_counter_report_process(self, module_dict, generate_labels, counter_name, ranges, range_indices):
+    def _create_counter_report_process(self, module_dict, generate_labels, counter_name, ranges, range_indices, enum_v):
         report_process = ""
         entity_name = module_dict["entity_name"]
         if not generate_labels:
             indent = 1
-            report_process += self._create_report_process(indent, entity_name, counter_name, range_indices)
+            report_process += self._create_report_process(indent, entity_name, counter_name, range_indices, enum_v)
         else:
             for index, generate_label in enumerate(generate_labels):
                 range_without_brackets = ranges[index].strip("()")
@@ -277,15 +247,20 @@ class ModifyHdl:
                     + f"{generate_label}_report: for {range_indices[index]} in {range_without_brackets} generate\n"
                 )
             indent = index + 2
-            report_process += self._create_report_process(indent, entity_name, counter_name, range_indices)
+            report_process += self._create_report_process(indent, entity_name, counter_name, range_indices, enum_v)
             for generate_label in reversed(generate_labels):
                 report_process += " " * (index + 1) * 4 + f"end generate {generate_label}_report;\n"
                 index -= 1
         return report_process
 
-    def _create_report_process(self, indent, entity_name, counter_name, range_indices):
+    def _create_report_process(self, indent, entity_name, counter_name, range_indices, enum_v):
         index = ""
         index_string = ""
+        if enum_v:
+            signal_name = re.sub("enum_togglecounter_", "", counter_name)
+            signal_name = re.sub(f"{enum_v}$", "", signal_name)
+        else:
+            signal_name = re.sub("togglecounter_", "", counter_name)
         if range_indices:
             for range_index in range_indices:
                 index += f"({range_index})"
@@ -295,7 +270,11 @@ class ModifyHdl:
         process += " " * (indent + 1) * 4 + "if sim_end='1' then\n"
         process += " " * (indent + 2) * 4 + 'report "toggle_statistics for instance " &\n'
         process += " " * (indent + 3) * 4 + f"{entity_name}'path_name &\n"
-        process += " " * (indent + 3) * 4 + f'" {counter_name}" & {index_string} " has toggled " &\n'
+        if enum_v:
+            enum_v = enum_v.strip("_")
+            process += " " * (indent + 3) * 4 + f'" {signal_name} has reached {enum_v} " &\n'
+        else:
+            process += " " * (indent + 3) * 4 + f'" {signal_name}" & {index_string} " has toggled " &\n'
         process += " " * (indent + 3) * 4 + f'natural\'image({counter_name}{index}) & " times.";\n'
         process += " " * (indent + 1) * 4 + "end if;\n"
         process += " " * indent * 4 + "end process;\n"
@@ -310,28 +289,50 @@ class ModifyHdl:
             )
         return type_declarations
 
+    def _create_new_hdl_code(self, module_dict, type_declarations, signal_declarations, processes, report_processes):
+        if module_dict["architecture_file_name"] == "":
+            original_file_name = module_dict["entity_file_name"]
+            hdl = module_dict["entity_hdl"]
+        else:
+            original_file_name = module_dict["architecture_file_name"]
+            hdl = module_dict["architecture_hdl"]
+        hdl = self._add_all_changes_to_hdl(
+            hdl, module_dict, type_declarations, signal_declarations, processes, report_processes
+        )
+        return hdl, original_file_name
+
     def _add_all_changes_to_hdl(
         self, hdl, module_dict, type_declarations, signal_declarations, processes, report_processes
     ):
+        # Start adding at the end of the code to avoid modifying previous calculated insertion positions.
         # Add processes:
         hdl = (
             hdl[: module_dict["additional_code_insertion_point"]]
+            + "    ------------ Code for toggle statistics ------------\n"
             + processes
             + report_processes
             + hdl[module_dict["additional_code_insertion_point"] :]
         )
         # Add type_declarations and signal declarations:
-        all_signal_declarations = "\n".join("    " + decl for decl in signal_declarations) + "\n"
         hdl = (
             hdl[: module_dict["additional_declarations_insertion_point"]]
+            + "    ------------ Code for toggle statistics ------------\n"
             + type_declarations
-            + all_signal_declarations
+            + signal_declarations
             + hdl[module_dict["additional_declarations_insertion_point"] :]
         )
-        # Change output ports to buffer ports:
+        # Change output ports to buffer ports if they are present here:
         if module_dict["architecture_file_name"] == "":
             # There is only 1 file, so the ports need to be changed here:
             hdl = self._change_out_ports_to_buffer_ports(module_dict, hdl)
         # Implement use for toggle-package:
         hdl = "use work.toggle_stat_pkg.all;\n" + hdl
         return hdl
+
+    def _change_out_ports_to_buffer_ports_in_entity(self, module_dict):
+        entity_hdl = module_dict["entity_hdl"]
+        entity_hdl = self._change_out_ports_to_buffer_ports(module_dict, entity_hdl)
+        entity_file_name_for_code_insertion = re.sub(r"\.vhd", "_toggle_stat.vhd", module_dict["entity_file_name"])
+        with open(entity_file_name_for_code_insertion, "w") as f:
+            f.write(entity_hdl)
+            self.new_file_names.append([module_dict["entity_file_name"], entity_file_name_for_code_insertion])
