@@ -565,10 +565,6 @@ class GenerateFlipflopStat:
         with open(hdl_file_list_name, encoding="utf-8") as fileobject:
             hdl_file_list_for_ff_stat = fileobject.read()
         for filename_to_be_changed in filenames_to_be_changed:
-            # After making file-names operating system independent, '\' are part of the file-names and cause problems
-            # when working with regular expressions for file name replacement.
-            # So replace '\' with '/' before using regular expressions for file name replacement:
-            filename_to_be_changed = filename_to_be_changed.replace("\\", "/")
             new_file_name = re.sub(
                 r"(\.[^.]*$)", r"_flipflop_stat\1", filename_to_be_changed
             )  # search for the last '.' and insert "_flipflop_stat" before it

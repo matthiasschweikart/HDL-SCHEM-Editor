@@ -820,11 +820,11 @@ class DesignData:
                 file_type = ".v"
             else:
                 file_type = ".sv"
-            file_name = os.path.join(generate_path_value, module_name + file_type)
+            file_name = generate_path_value + "/" + module_name + file_type
             file_name_architecture = ""
         else:
-            file_name = os.path.join(generate_path_value, module_name + "_e.vhd")
-            file_name_architecture = os.path.join(generate_path_value, module_name + "_" + architecture_name + ".vhd")
+            file_name = generate_path_value + "/" + module_name + "_e.vhd"
+            file_name_architecture = generate_path_value + "/" + module_name + "_" + architecture_name + ".vhd"
         return file_name, file_name_architecture
 
     def get_symbol_definitions(self):

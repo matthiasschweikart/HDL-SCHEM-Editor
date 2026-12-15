@@ -68,21 +68,21 @@ class CompileHDL:
 
     def _hdl_is_not_up_to_date(self):
         if self.design.get_language() != "VHDL":
-            hdlfilename = os.path.join(self.design.get_generate_path_value(), self.design.get_module_name() + ".v")
+            hdlfilename = self.design.get_generate_path_value() + "/" + self.design.get_module_name() + ".v"
             hdlfilename_architecture = None
         else:
             if self.design.get_number_of_files() == 1:
-                hdlfilename = os.path.join(
-                    self.design.get_generate_path_value(), self.design.get_module_name() + ".vhd"
-                )
+                hdlfilename = self.design.get_generate_path_value() + "/" + self.design.get_module_name() + ".vhd"
                 hdlfilename_architecture = None
             else:
-                hdlfilename = os.path.join(
-                    self.design.get_generate_path_value(), self.design.get_module_name() + "_e.vhd"
-                )
-                hdlfilename_architecture = os.path.join(
-                    self.design.get_generate_path_value(),
-                    self.design.get_module_name() + "_" + self.design.get_architecture_name() + ".vhd",
+                hdlfilename = self.design.get_generate_path_value() + "/" + self.design.get_module_name() + "_e.vhd"
+                hdlfilename_architecture = (
+                    self.design.get_generate_path_value()
+                    + "/"
+                    + self.design.get_module_name()
+                    + "_"
+                    + self.design.get_architecture_name()
+                    + ".vhd"
                 )
         return hdl_generate_functions.HdlGenerateFunctions.hdl_must_be_generated(
             self.design.get_path_name(), hdlfilename, hdlfilename_architecture, show_message=True
@@ -121,7 +121,7 @@ class CompileHDL:
             return False
         if not os.path.isdir(working_directory):
             os.mkdir(working_directory)
-        working_directory_with_module = os.path.join(working_directory, module_name)
+        working_directory_with_module = working_directory + "/" + module_name
         if not os.path.isdir(working_directory_with_module):
             if os.path.isfile(working_directory_with_module):
                 messagebox.showerror(
@@ -241,15 +241,20 @@ class CompileHDL:
     def _replace_variables(self, command_array):
         module_name = self.design.get_module_name()
         generate_path_value = self.design.get_generate_path_value()
-        file_name1 = os.path.join(generate_path_value, module_name + "_e.vhd")
-        file_name2 = os.path.join(
-            generate_path_value, module_name + "_" + self.window.notebook_top.diagram_tab.architecture_name + ".vhd"
+        file_name1 = generate_path_value + "/" + module_name + "_e.vhd"
+        file_name2 = (
+            generate_path_value
+            + "/"
+            + module_name
+            + "_"
+            + self.window.notebook_top.diagram_tab.architecture_name
+            + ".vhd"
         )
-        file_name3 = os.path.join(generate_path_value, module_name + ".vhd")
+        file_name3 = generate_path_value + "/" + module_name + ".vhd"
         if self.design.get_language() == "Verilog":
-            file_name4 = os.path.join(generate_path_value, module_name + ".v")
+            file_name4 = generate_path_value + "/" + module_name + ".v"
         elif self.design.get_language() == "SystemVerilog":
-            file_name4 = os.path.join(generate_path_value, module_name + ".sv")
+            file_name4 = generate_path_value + "/" + module_name + ".sv"
         else:
             file_name4 = ""
         for index, _ in enumerate(command_array):

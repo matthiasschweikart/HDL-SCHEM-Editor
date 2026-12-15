@@ -39,7 +39,6 @@ import json
 import os
 import re
 import subprocess
-import sys
 import tkinter as tk
 from tkinter import messagebox
 
@@ -1421,8 +1420,6 @@ class Symbol:
 
     def open_source_code(self, root, window, path_name, arch_name):
         """Opens the source code of the symbol in the appropriate editor."""
-        # Normalize the path at the beginning
-        path_name = os.path.normpath(path_name)
         for open_window in schematic_window.SchematicWindow.open_window_dict:
             if open_window.design.get_path_name() == path_name:
                 if (
@@ -1467,13 +1464,6 @@ class Symbol:
                 )
                 return
 
-            # Normalize paths to use correct separators for the current OS
-            path_name = os.path.normpath(path_name)
-
-            # Normalize command paths - replace backslashes with forward slashes on Unix-like systems
-            if sys.platform != "win32":
-                command = command.replace("\\", "/")
-
             # Under linux the command must be an array:
             cmd = []
             # Split command while preserving quoted arguments
@@ -1504,12 +1494,10 @@ class Symbol:
 
     def _try_to_replace_not_found_name_by_correct_one(self, window, path_name):
         """Rename the path_name"""
-        # Normalize the path first
-        path_name = os.path.normpath(path_name)
         _, file_name = os.path.split(path_name)
         path_name_parent = window.design.get_path_name()
         directory_parent, _ = os.path.split(path_name_parent)
-        new_path_name = os.path.join(directory_parent, file_name)
+        new_path_name = directory_parent + "/" + file_name
         if os.path.isfile(new_path_name):
             use_new_filename = messagebox.askquestion(
                 "Source file not found",

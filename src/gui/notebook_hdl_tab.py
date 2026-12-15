@@ -1,6 +1,5 @@
 """This notebook tab shows the generated VHDL code."""
 
-import os
 import re
 import tkinter as tk
 from tkinter import messagebox, ttk
@@ -242,16 +241,16 @@ class NotebookHdlTab:
     def _determine_file_names_from_dict(self, new_dict):
         if new_dict["language"] == "VHDL":
             if new_dict["number_of_files"] == 1:
-                filename = os.path.join(new_dict["generate_path_value"], new_dict["module_name"] + ".vhd")
+                filename = new_dict["generate_path_value"] + "/" + new_dict["module_name"] + ".vhd"
                 filename_architecture = None
             else:
-                filename = os.path.join(new_dict["generate_path_value"], new_dict["module_name"] + "_e.vhd")
+                filename = new_dict["generate_path_value"] + "/" + new_dict["module_name"] + "_e.vhd"
                 architecture_name = new_dict.get("architecture_name", "struct")
-                filename_architecture = os.path.join(
-                    new_dict["generate_path_value"], new_dict["module_name"] + "_" + architecture_name + ".vhd"
+                filename_architecture = (
+                    new_dict["generate_path_value"] + "/" + new_dict["module_name"] + "_" + architecture_name + ".vhd"
                 )
         else:  # verilog
-            filename = os.path.join(new_dict["generate_path_value"], new_dict["module_name"] + ".v")
+            filename = new_dict["generate_path_value"] + "/" + new_dict["module_name"] + ".v"
             filename_architecture = None
         return filename, filename_architecture
 

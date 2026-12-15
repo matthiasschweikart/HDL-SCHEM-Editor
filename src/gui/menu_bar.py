@@ -1,6 +1,5 @@
 """Create the menu bar of the schematic editor window"""
 
-import os
 import tkinter as tk
 from tkinter import messagebox, ttk
 
@@ -524,7 +523,7 @@ class MenuBar:
         self.window.notebook_top.diagram_tab.canvas.delete("grid_line")
         self.window.notebook_top.diagram_tab.canvas.postscript(
             colormode="color",
-            file=os.path.join(working_directory_of_design, module_name + ".eps"),
+            file=working_directory_of_design + "/" + module_name + ".eps",
             rotate=True,
             height=height,
             width=width,
@@ -533,7 +532,7 @@ class MenuBar:
         )
         self.window.notebook_top.diagram_tab.grid_drawer.draw_grid()
         self._restore_line_width(bus_wires)
-        messagebox.showinfo("Print:", "Created " + os.path.join(working_directory_of_design, module_name + ".eps"))
+        messagebox.showinfo("Print:", "Created " + working_directory_of_design + "/" + module_name + ".eps")
 
     def _reduce_line_width_for_better_picture(self):
         # Reduce line width for a better picture:
