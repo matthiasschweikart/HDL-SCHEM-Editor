@@ -107,7 +107,7 @@ class HdlSchemEditor:
         try:
             with open(Path.home() / ".hdl-schem-editor.rc", encoding="utf-8") as fileobject:
                 data = fileobject.read()
-                message = "Configuration file " + str(Path.home()) + "/.hdl-schem-editor.rc was read."
+                message = "Configuration file " + str(Path.home() / ".hdl-schem-editor.rc") + " was read."
                 print(message)
                 self.start_messages += message + "\n"
             config_dict = json.loads(data)
@@ -126,9 +126,9 @@ class HdlSchemEditor:
             graphical_mode = "Normal Mode"
             tab_markup_mode = "Visible"
             grid_is_visible = True
-            print("Configuration file " + str(Path.home()) + "/.hdl-schem-editor.rc was not found.")
+            print("Configuration file " + str(Path.home() / ".hdl-schem-editor.rc") + " was not found.")
             self.start_messages += (
-                "Configuration file " + str(Path.home()) + "/.hdl-schem-editor.rc was not found." + "\n"
+                "Configuration file " + str(Path.home() / ".hdl-schem-editor.rc") + " was not found." + "\n"
             )
         return work_dir, graphical_mode, tab_markup_mode, grid_is_visible
 

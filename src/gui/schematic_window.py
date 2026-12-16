@@ -242,9 +242,12 @@ class SchematicWindow(tk.Toplevel):
         try:
             with open(Path.home() / ".hdl-schem-editor.rc", "w", encoding="utf-8") as fileobject:
                 fileobject.write(json.dumps(config_dictionary, indent=4, default=str))
-                print("Created configuration file " + str(Path.home()) + "/.hdl-schem-editor.rc")
+                print("Created configuration file " + str(Path.home() / ".hdl-schem-editor.rc"))
         except Exception as e:  # pylint: disable=broad-except
-            print("HDL-SCHEM-Editor-Warning: Could not write to file " + str(Path.home()) + "/.hdl-schem-editor.rc.", e)
+            print(
+                "HDL-SCHEM-Editor-Warning: Could not write to file " + str(Path.home() / ".hdl-schem-editor.rc") + ".",
+                e,
+            )
 
     def close_all_windows(self):
         """Closes all windows. Called by menu_bar.MenuBar when the user clicks at "Exit" in the menu."""
