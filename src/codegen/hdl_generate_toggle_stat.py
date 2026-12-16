@@ -311,11 +311,15 @@ class GenerateToggleStat:
         new_type_declaration += type_declaration[type_declaration.index("of") :]
         return new_type_declaration
 
-    def _modify_hdl_file_list(self, hdl_file_list_name, all_new_file_names, generate_path):
-        hdl_file_list_for_toggle_stat = "lib: work\n" + generate_path + "/toggle_stat_pack.vhd\n"
+    def _modify_hdl_file_list(self, hdl_file_list_name, new_file_names, generate_path):
+        if "/" in generate_path:
+            generate_path += "/"
+        else:
+            generate_path += "\\"
+        hdl_file_list_for_toggle_stat = "lib: work\n" + generate_path + "toggle_stat_pack.vhd\n"
         with open(hdl_file_list_name, encoding="utf-8") as fileobject:
             hdl_file_list_for_toggle_stat += fileobject.read()
-        for filename_to_be_changed_pair in all_new_file_names:
+        for filename_to_be_changed_pair in new_file_names:
             old_file_name = filename_to_be_changed_pair[0]
             new_file_name = filename_to_be_changed_pair[1]
             hdl_file_list_for_toggle_stat = re.sub(old_file_name, new_file_name, hdl_file_list_for_toggle_stat)
