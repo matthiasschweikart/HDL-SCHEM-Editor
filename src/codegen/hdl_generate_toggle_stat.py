@@ -53,18 +53,24 @@ class GenerateToggleStat:
     #    ---------------------------------
 
     def __init__(self, hdl_file_list_name, hdl_file_list, generate_path):
-        # Fill two dictionaries with the information from the HDL files:
-        self.range_stack = []
         packages_dict, modules_dict = hdl_generate_toggle_stat_modules_dict.fill_dicts(hdl_file_list)
         pkg_type_names, pkg_type_declarations = self._create_pkg_lists_from(packages_dict)
-        all_new_file_names = []
+        new_file_names = self._create_hdl_files_with_toggle_stat(modules_dict, pkg_type_names, pkg_type_declarations)
+        self._create_vhdl_package_for_toggle_stat(generate_path)
+        self._modify_hdl_file_list(hdl_file_list_name, new_file_names, generate_path)
+
+    def _create_hdl_files_with_toggle_stat(self, modules_dict, pkg_type_names, pkg_type_declarations):
+        new_file_names = []
         for library in modules_dict:
             for entity in modules_dict[library]:
                 # print("Processing entity:", entity)
-                new_file_names = self._extend_hdl_code_with_toggle_stat(
+                new_file_names_for_module = self._extend_hdl_code_with_toggle_stat(
                     modules_dict[library][entity], pkg_type_names, pkg_type_declarations
                 )
-                all_new_file_names.extend(new_file_names)
+                new_file_names.extend(new_file_names_for_module)
+        return new_file_names
+
+    def _create_vhdl_package_for_toggle_stat(self, generate_path):
         with open(generate_path + "/toggle_stat_pack.vhd", "w") as f:
             pack = "library ieee;\n"
             pack += "use ieee.std_logic_1164.all;\n\n"
@@ -72,7 +78,6 @@ class GenerateToggleStat:
             pack += "    signal sim_end : std_logic;\n"
             pack += "end toggle_stat_pkg;\n"
             f.write(pack)
-        self._modify_hdl_file_list(hdl_file_list_name, all_new_file_names, generate_path)
 
     def _extend_hdl_code_with_toggle_stat(self, module_dict, pkg_type_names, pkg_type_declarations):
         self.all_type_names, self.all_type_declarations = self._create_type_lists_from(
@@ -131,12 +136,14 @@ class GenerateToggleStat:
                 type_declaration[6],  # Type of the array elements
                 type_declaration[7],  # Range of the array elements
             )
+        elif type_declaration[3] in ["integer", "natural", "positive", "negative"]:  # Constrained standard types
+            pass  # no range must be added to the entry in self.name_and_range
         elif type_declaration[3] == "record":
             self._analyze_record(signal_name, type_declaration)
         elif type_declaration[3] == "(":
             self._analyze_enumeration(type_declaration)
         else:
-            print("unknown type in type_declaration[3]:", type_declaration[3])
+            print("unknown type in type_declaration:", type_declaration)
 
     def _extract_range_from_subtype(self, signal_name, signal_range, signal_sub_type, signal_sub_type_range):
         if signal_sub_type not in self.all_type_names and not signal_sub_type_range and not signal_range:
@@ -145,7 +152,10 @@ class GenerateToggleStat:
         if signal_sub_type not in self.all_type_names:  # Standard datatype with range
             if signal_range == "":
                 self.name_and_range_list[-1] += signal_sub_type_range
-            elif signal_sub_type_range == "":
+            elif (
+                signal_sub_type_range == ""
+                or signal_sub_type_range == "range"  # subtype is something like natural with limited range.
+            ):
                 self.name_and_range_list[-1] += signal_range
             else:
                 self.name_and_range_list[-1] += signal_range + signal_sub_type_range
