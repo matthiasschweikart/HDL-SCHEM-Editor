@@ -97,7 +97,7 @@ class DesignData:
 
     def store_generate_path_value(self, var_name, signal_design_change):
         """Store the generate path value from var_name and optionally mark the design as changed."""
-        self.generate_path_value = var_name.get()
+        self.generate_path_value = var_name.get().replace("\\", "/")
         if signal_design_change:
             if self.debug_stack:
                 print("store_generate_path_value: update_window_title(written=False)")
@@ -121,7 +121,7 @@ class DesignData:
 
     def store_new_edit_command(self, var_name, signal_design_change):
         """Store the external editor command from var_name and optionally mark the design as changed."""
-        self.edit_cmd = var_name.get()
+        self.edit_cmd = var_name.get().replace("\\", "/")
         if signal_design_change:
             if self.debug_stack:
                 print("store_new_edit_command: update_window_title(written=False)")
@@ -137,7 +137,7 @@ class DesignData:
 
     def store_new_hfe_command(self, var_name, signal_design_change):
         """Store the HFE tool command from var_name and optionally mark the design as changed."""
-        self.hfe_cmd = var_name.get()
+        self.hfe_cmd = var_name.get().replace("\\", "/")
         if signal_design_change:
             if self.debug_stack:
                 print("store_new_hfe_command: update_window_title(written=False)")
@@ -154,7 +154,7 @@ class DesignData:
 
     def store_additional_sources(self, var_name, signal_design_change):
         """Store the additional source files string from var_name and optionally mark the design as changed."""
-        self.additional_sources = var_name.get()
+        self.additional_sources = var_name.get().replace("\\", "/")
         if signal_design_change:
             if self.debug_stack:
                 print("store_additional_sources: update_window_title(written=False)")
@@ -162,7 +162,7 @@ class DesignData:
 
     def store_working_directory(self, var_name, signal_design_change):
         """Store the working directory from var_name and optionally mark the design as changed."""
-        self.working_directory = var_name.get()
+        self.working_directory = var_name.get().replace("\\", "/")
         if signal_design_change:
             if self.debug_stack:
                 print("store_working_directory: update_window_title(written=False)")
@@ -178,7 +178,7 @@ class DesignData:
 
     def store_compile_cmd(self, var_name, signal_design_change):
         """Store the compile command from var_name and optionally mark the design as changed."""
-        self.compile_cmd = var_name.get()
+        self.compile_cmd = var_name.get().replace("\\", "/")
         if signal_design_change:
             if self.debug_stack:
                 print("store_compile_cmd: update_window_title(written=False)")
@@ -186,7 +186,7 @@ class DesignData:
 
     def store_compile_hierarchy_cmd(self, var_name, signal_design_change):
         """Store the hierarchy compile command from var_name and optionally mark the design as changed."""
-        self.compile_hierarchy_cmd = var_name.get()
+        self.compile_hierarchy_cmd = var_name.get().replace("\\", "/")
         if signal_design_change:
             if self.debug_stack:
                 print("store_compile_hierarchy_cmd: update_window_title(written=False)")
