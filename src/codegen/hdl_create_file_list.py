@@ -302,12 +302,8 @@ class HdlCreateFileList:
             with open(hdl_file_list_name, "w", encoding="utf-8") as fileobject:
                 fileobject.write(hdl_file_list_string)
             # Current working directory is the directory set in control-tab or the directory, where HSE was started:
-            current_working_directory = os.getcwd()
-            if "/" in current_working_directory:
-                current_working_directory += "/"
-            else:
-                current_working_directory += "\\"
-            self.hdl_file_list_name = current_working_directory + hdl_file_list_name
+            current_working_directory = os.getcwd().replace("\\", "/")
+            self.hdl_file_list_name = current_working_directory + "/" + hdl_file_list_name
             log_tab.log_frame_text.insert_line(
                 "Created          : " + self.hdl_file_list_name + "\n", state_after_insert="disabled"
             )
