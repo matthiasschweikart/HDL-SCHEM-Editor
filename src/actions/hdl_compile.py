@@ -561,13 +561,14 @@ class CompileHDL:
         current_module_name = self.design.get_module_name()
         if "/" in current_working_directory:
             current_working_directory += "/"
+            current_module_name += "/"
         else:
             current_working_directory += "\\"
+            current_module_name += "\\"
         self.log_tab.insert_line_in_log(
             "File with all simulator messages regarding toggle statistic:\n"
             + current_working_directory
             + current_module_name
-            + "/"
             + "toggle_statistic_simulator_messages.txt\n\n",
             state_after_insert="disabled",
         )
