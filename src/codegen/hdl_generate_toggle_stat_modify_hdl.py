@@ -97,8 +97,13 @@ class ModifyHdl:
                 sensitivity_list_entry = self._replace_ranges_by_index_variable(signal, ranges)
                 counter_name = self._create_counter_name(signal_name, enum_v)
                 signal_declarations += self._create_signal_declaration(counter_name, ranges)
+                if enum_v:
+                    enum_togglecounter_name = re.sub(enum_v, "", counter_name)
+                    first_enum = enum_togglecounter_name not in processes
+                else:
+                    first_enum = False
                 processes += self._create_counter_process(
-                    ranges, range_indices, generate_labels, counter_name, enum_v, sensitivity_list_entry
+                    ranges, range_indices, generate_labels, counter_name, enum_v, sensitivity_list_entry, first_enum
                 )
                 report_processes += self._create_counter_report_process(
                     module_dict, generate_labels, counter_name, ranges, range_indices, enum_v
@@ -197,12 +202,12 @@ class ModifyHdl:
         return signal_declaration
 
     def _create_counter_process(
-        self, ranges, range_indices, generate_labels, counter_name, enum_v, sensitivity_list_entry
+        self, ranges, range_indices, generate_labels, counter_name, enum_v, sensitivity_list_entry, first_enum
     ):
         process = ""
         if not ranges:
             indent = 1
-            process += self._create_process(indent, sensitivity_list_entry, counter_name, enum_v)
+            process += self._create_process(indent, sensitivity_list_entry, counter_name, enum_v, first_enum)
         else:
             for index, generate_label in enumerate(generate_labels):
                 counter_name += f"({range_indices[index]})"
@@ -212,13 +217,13 @@ class ModifyHdl:
                     + f"{generate_label}: for {range_indices[index]} in {range_without_brackets} generate\n"
                 )
             indent = index + 2
-            process += self._create_process(indent, sensitivity_list_entry, counter_name, enum_v)
+            process += self._create_process(indent, sensitivity_list_entry, counter_name, enum_v, first_enum)
             for generate_label in reversed(generate_labels):
                 process += " " * (index + 1) * 4 + f"end generate {generate_label};\n"
                 index -= 1
         return process
 
-    def _create_process(self, indent, sensitivity_list_entry, counter_name, enum_v):
+    def _create_process(self, indent, sensitivity_list_entry, counter_name, enum_v, first_enum):
         process = " " * indent * 4 + "process(" + sensitivity_list_entry + ")\n"
         process += " " * indent * 4 + "begin\n"
         if not enum_v:
@@ -226,7 +231,10 @@ class ModifyHdl:
             process += " " * (indent + 2) * 4 + f"{counter_name} <= {counter_name} + 1;\n"
             process += " " * (indent + 1) * 4 + "end if;\n"
         else:
-            process += " " * (indent + 1) * 4 + f"if now /= 0 ns and {sensitivity_list_entry} = {enum_v[1:]} then\n"
+            if first_enum:
+                process += " " * (indent + 1) * 4 + f"if {sensitivity_list_entry} = {enum_v[1:]} then\n"
+            else:
+                process += " " * (indent + 1) * 4 + f"if now /= 0 ns and {sensitivity_list_entry} = {enum_v[1:]} then\n"
             process += " " * (indent + 2) * 4 + f"{counter_name} <= {counter_name} + 1;\n"
             process += " " * (indent + 1) * 4 + "end if;\n"
         process += " " * (indent + 1) * 4 + "sim_end <= '0', '1' after 1000 ms;\n"
