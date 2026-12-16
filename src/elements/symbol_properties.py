@@ -183,7 +183,7 @@ class SymbolProperties:
             old_additional_files_string += old_additional_file + "\n"
         source_file_label = ttk.Label(source_frame, text="Source File-Names:", padding=5, style="My.TLabel")
         source_file_entry = ttk.Entry(source_frame, textvariable=self.source_file_values, width=80, style="My.TEntry")
-        source_file_button = ttk.Button(source_frame, text="Add ...", command=self.__set_path, style="My.TButton")
+        source_file_button = ttk.Button(source_frame, text="Add ...", command=self._set_path, style="My.TButton")
         source_add_label = ttk.Label(
             source_frame,
             text="Additional Sources\n(editable only\nfor HDL designs):",
@@ -193,7 +193,7 @@ class SymbolProperties:
         )
         source_additional_frame = ttk.Frame(source_frame)
         source_add_button = ttk.Button(
-            source_frame, text="Add ...", command=self.__add_path, state=state_of_additional_sources, style="My.TButton"
+            source_frame, text="Add ...", command=self._add_path, state=state_of_additional_sources, style="My.TButton"
         )
         source_file_label.grid(row=0, column=0, sticky=(tk.W, tk.E))
         source_file_entry.grid(row=0, column=1, sticky=(tk.W, tk.E, tk.S, tk.N))
@@ -304,9 +304,9 @@ class SymbolProperties:
         generation_number_files.grid(row=1, column=1, sticky=(tk.W, tk.E))
 
         # Layout of button row:
-        button_save = ttk.Button(button_frame, text="Store", command=self.__save, padding=5, style="My.TButton")
+        button_save = ttk.Button(button_frame, text="Store", command=self._save, padding=5, style="My.TButton")
         button_cancel = ttk.Button(
-            button_frame, text="Cancel", command=self.__close_window, padding=5, style="My.TButton"
+            button_frame, text="Cancel", command=self._close_window, padding=5, style="My.TButton"
         )
         button_free = ttk.Label(button_frame, text="", style="My.TLabel")
         button_frame.columnconfigure(2, weight=1)
@@ -314,7 +314,7 @@ class SymbolProperties:
         button_cancel.grid(row=0, column=1, sticky=tk.W)
         button_free.grid(row=0, column=2, sticky=(tk.W, tk.E, tk.S, tk.N))
 
-    def __set_path(self):
+    def _set_path(self):
         path = askopenfilename()
         if path != "":
             old_entry = self.source_file_values.get()
@@ -323,21 +323,21 @@ class SymbolProperties:
             else:
                 self.source_file_values.set(old_entry + ", " + path)
 
-    def __add_path(self):
+    def _add_path(self):
         path = askopenfilename()
         if path != "":
             self.source_additional_text.insert(tk.END, path + "\n")
 
-    def __save(self):
+    def _save(self):
         new_configuration = self.config_var.get()
         new_library_name = self.library_name.get()
         new_architecture = self.arch_var.get()
-        new_file_names = self.source_file_values.get()
+        new_file_names = self.source_file_values.get().replace("\\", "/")
         new_file_names_list = new_file_names.split(",")
         new_file_names_list = [entry.strip() for entry in new_file_names_list]
         new_file_name = new_file_names_list[0]
         new_architecture_file_name = new_file_names_list[1] if len(new_file_names_list) > 1 else new_file_names_list[0]
-        instance_language = self.__get_language(new_file_name)
+        instance_language = self._get_language(new_file_name)
         if instance_language == "unknown":
             messagebox.showerror(
                 "Error in HDL-SCHEM-Editor",
@@ -347,6 +347,7 @@ class SymbolProperties:
             )
             return
         new_additional_source_files_string = self.source_additional_text.get("1.0", tk.END + "- 1 chars").strip()
+        new_additional_source_files_string = new_additional_source_files_string.replace("\\", "/")
         if new_additional_source_files_string == "":
             new_additional_source_file_list = []
         else:
@@ -372,9 +373,9 @@ class SymbolProperties:
         if new_port_range_visibility != self.old_port_range_visibility:
             update_list["port_range_visibility"] = new_port_range_visibility
         self.symbol.update(update_list, store_in_design_and_stack=True)
-        self.__close_window()
+        self._close_window()
 
-    def __get_language(self, filename):
+    def _get_language(self, filename):
         if filename.endswith(".vhd"):
             return "VHDL"
         elif filename.endswith(".v"):
@@ -388,5 +389,5 @@ class SymbolProperties:
         else:
             return "unknown"
 
-    def __close_window(self):
+    def _close_window(self):
         self.property_window.destroy()
