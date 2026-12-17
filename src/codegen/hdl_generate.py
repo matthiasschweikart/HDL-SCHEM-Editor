@@ -367,7 +367,7 @@ class GenerateHDL:
             if language == "VHDL":
                 wire_location_list_entry["declaration"] = signal_name + " : " + signal_type + initialization + comment
             else:
-                wire_location_list_entry["declaration"] = signal_type + " " + signal_name + comment
+                wire_location_list_entry["declaration"] = signal_type + " " + signal_name + initialization + comment
             for pin_and_port_location in pin_and_port_location_list:
                 pin_is_connected_to_wire = bool(
                     (

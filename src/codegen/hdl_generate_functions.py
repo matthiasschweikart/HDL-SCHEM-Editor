@@ -89,15 +89,19 @@ class HdlGenerateFunctions:
             #                                                     (visible at the wire: signal-name[3][7:0]).
             # reg/wire/logic signed   [7:0] signal-name[3:0] : [3][7:0]
             # reg/wire/logic unsigned [7:0] signal-name[3:0] : [3][7:0]
+            # The declaration might end with a initialization (e.g., = 0).
             signal_declaration = signal_declaration.strip()  # remove trailing whitespace
             comment = re.sub(r".*//", "//", signal_declaration)
             if comment == signal_declaration:
                 comment = ""
             else:
-                signal_declaration = re.sub(
-                    r"\s*//.*", "", signal_declaration
-                )  # Remove comment from signal_declaration.
-            initialization = ""  # Verilog does not support initialization at declaration (only in initial blocks).
+                # Remove comment from signal_declaration:
+                signal_declaration = re.sub(r"\s*//.*", "", signal_declaration)
+            initialization = re.sub(r".*=", "=", signal_declaration)
+            if initialization == signal_declaration:
+                initialization = ""
+            else:
+                signal_declaration = re.sub(r"\s*=\s*.*", "", signal_declaration)
             signal_declaration = re.sub(
                 r"\s*:\s*", ":", signal_declaration
             )  # Remove blanks from ranges and from index-separator at the end of line.

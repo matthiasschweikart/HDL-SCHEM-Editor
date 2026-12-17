@@ -339,20 +339,26 @@ class SignalName:
                 "<signal-name>[(sub-range)] : <signal_type with range> [:= <init-value]",
             )
         elif self.design.get_language() == "Verilog" and (
-            (new_declaration.find("reg") == -1 and new_declaration.find("wire") == -1)
+            (
+                new_declaration.find("reg") == -1
+                and new_declaration.find("wire") == -1
+                and new_declaration.find("integer") == -1
+            )
             or new_declaration.find("(") != -1
             or new_declaration.find(")") != -1
         ):
             messagebox.showerror(
                 "Error in HDL-SCHEM-Editor",
                 "The signal-name must be entered in this form:\n"
-                "reg|wire [7:4] <signal-name (w/o range)> <: sub-range of signal-range>",
+                "reg|wire|integer|logic|bit [7:4] <signal-name (w/o range)> <: sub-range of signal-range> = <value>",
             )
         elif self.design.get_language() == "SystemVerilog" and (
             (
                 new_declaration.find("reg") == -1
                 and new_declaration.find("wire") == -1
                 and new_declaration.find("logic") == -1
+                and new_declaration.find("bit") == -1
+                and new_declaration.find("integer") == -1
             )
             or new_declaration.find("(") != -1
             or new_declaration.find(")") != -1
@@ -360,7 +366,7 @@ class SignalName:
             messagebox.showerror(
                 "Error in HDL-SCHEM-Editor",
                 "The signal-name must be entered in this form:\n"
-                "reg|wire|logic [7:4] <signal-name (w/o range)> <: sub-range of signal-range>",
+                "reg|wire|logic|bit|integer [7:4] <signal-name (w/o range)> <: sub-range of signal-range>",
             )
         else:
             self._process_new_declaration(new_declaration, all_signals)
@@ -484,7 +490,7 @@ class SignalName:
             hdl_generate_functions.HdlGenerateFunctions.split_declaration(new_declaration, self.design.get_language())
         )
         # Build a new declaration without any obsolete blanks:
-        if new_init != "":  # init is only supported by a VHDL declaration
+        if new_init != "":
             new_init = " " + new_init
         if new_comment != "":
             new_comment = " " + new_comment
@@ -502,7 +508,7 @@ class SignalName:
             if new_sub_range != "":
                 # new_sub_range += " "
                 new_sub_range = " : " + new_sub_range + " "
-            new_declaration = new_signal_type + " " + new_signal_name + new_sub_range + new_comment
+            new_declaration = new_signal_type + " " + new_signal_name + new_sub_range + new_init + new_comment
         old_signal_name, _, _, _, _, _ = hdl_generate_functions.HdlGenerateFunctions.split_declaration(
             self.declaration, self.design.get_language()
         )
@@ -523,11 +529,9 @@ class SignalName:
                     )
             else:  # Connect wire to other wire.
                 existing_signal_type, existing_init, existing_comment = (
-                    self._get_type_and_init_and_comment_from_a_wire_which_already_has_the_new_name(
-                        other_references, new_signal_type, new_comment
-                    )
+                    self._get_type_and_init_and_comment_from_a_wire_which_already_has_the_new_name(other_references)
                 )
-                if existing_init != "":  # init is only supported by a VHDL declaration
+                if existing_init != "":
                     existing_init = " " + existing_init
                 if existing_comment != "":
                     existing_comment = " " + existing_comment
@@ -543,7 +547,7 @@ class SignalName:
                     )
                 else:  # Verilog
                     modified_declaration = (
-                        existing_signal_type + " " + new_signal_name + new_sub_range + existing_comment
+                        existing_signal_type + " " + new_signal_name + new_sub_range + existing_init + existing_comment
                     )
                 self.change_declaration(modified_declaration)
                 if all_signals:  # Connect complete net to other wire.
@@ -552,7 +556,7 @@ class SignalName:
                     )
 
     def _get_type_and_init_and_comment_from_a_wire_which_already_has_the_new_name(
-        self, signal_name_references_with_new_name, new_signal_type, new_comment
+        self, signal_name_references_with_new_name
     ):
         other_declaration = signal_name_references_with_new_name[0].get_declaration()  # Read only 1 declaration.
         _, _, new_signal_type, new_comment, new_init, _ = hdl_generate_functions.HdlGenerateFunctions.split_declaration(
@@ -591,7 +595,7 @@ class SignalName:
                         if other_signal_range != "":
                             other_signal_range = ":" + other_signal_range
                         signal_name_reference_with_old_name.change_declaration(
-                            new_signal_type + " " + new_signal_name + other_signal_range + new_comment
+                            new_signal_type + " " + new_signal_name + other_signal_range + new_init + new_comment
                         )
 
     def _get_signal_name_references_with_name(self, signal_name):
