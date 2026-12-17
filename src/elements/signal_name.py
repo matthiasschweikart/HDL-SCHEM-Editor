@@ -343,6 +343,14 @@ class SignalName:
                 new_declaration.find("reg") == -1
                 and new_declaration.find("wire") == -1
                 and new_declaration.find("integer") == -1
+                and new_declaration.find("wand") == -1
+                and new_declaration.find("wor") == -1
+                and new_declaration.find("triand") == -1
+                and new_declaration.find("trior") == -1
+                and new_declaration.find("tri") == -1
+                and new_declaration.find("tri0") == -1
+                and new_declaration.find("tri1") == -1
+                and new_declaration.find("trireg") == -1
             )
             or new_declaration.find("(") != -1
             or new_declaration.find(")") != -1
@@ -350,7 +358,8 @@ class SignalName:
             messagebox.showerror(
                 "Error in HDL-SCHEM-Editor",
                 "The signal-name must be entered in this form:\n"
-                "reg|wire|integer|logic|bit [7:4] <signal-name (w/o range)> <: sub-range of signal-range> = <value>",
+                "<reg|wire|integer|wand|wor|triand|trior|tri|tri0|tri1|trireg> [7:4] <signal-name (w/o range)>"
+                "<: sub-range of signal-range> = <value>",
             )
         elif self.design.get_language() == "SystemVerilog" and (
             (
